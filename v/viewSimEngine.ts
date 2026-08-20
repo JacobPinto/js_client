@@ -17,10 +17,12 @@ import { OutputPanel } from "./outputPanel.js";
 import { MouseHelpPanel } from "./mouseHelpPanel.js";
 import { BottomPanel } from "./bottomPanel.js";
 import { ControllerSimEngine } from "../c/controllerSimEngine.js";
+import { ExplorerView } from "./explorerView.js";
 
 export class ViewSimEngine {
   private _workbench: Workbench;
   private _buttons: InputElement[] = [];
+  private _explorerView: ExplorerView;
   private _canvas: Canvas | null = null;
   private _output: OutputPanel | null = null;
   private _log: OutputPanel | null = null;
@@ -428,9 +430,12 @@ export class ViewSimEngine {
       })
       .build();
 
+    this._explorerView = new ExplorerView();
+
     // Create canvas and wire state changes to controller
     // Canvas displays server-rendered output.jpeg and captures mouse interactions
     this._canvas = new Canvas();
+
     this._canvas.onStateChange((state) => {
       // When user interacts with canvas (pan/zoom/rotate), send state to controller
       // Controller will POST to /camera endpoint, which writes camera.json
@@ -455,7 +460,6 @@ export class ViewSimEngine {
       solverButton,
     ]);
 
-
     // Output panel
     this._output = new OutputPanel("Output");
 
@@ -478,7 +482,7 @@ export class ViewSimEngine {
       [geometry, grid, LBSolver],
       this._canvas,
       this._overlay,
-      this._bottomPanel
+      this._bottomPanel,
     );
 
     // register output as observer for model notifications
@@ -489,9 +493,17 @@ export class ViewSimEngine {
     const root = document.getElementById("app");
     if (root) {
       const container = document.createElement("div");
-      container.className = "flex h-screen w-full flex-col overflow-hidden";
+      container.className = "flex h-screen w-full overflow-hidden";
 
-      container.appendChild(this._workbench.getElement());
+      // Explorer on the left
+      container.appendChild(this._explorerView.getElement());
+
+      // Workbench / Canvas on the right
+      const workbenchContainer = this._workbench.getElement();
+
+      workbenchContainer.classList.add("flex-1", "min-w-0");
+
+      container.appendChild(workbenchContainer);
       root.appendChild(container);
     }
   }

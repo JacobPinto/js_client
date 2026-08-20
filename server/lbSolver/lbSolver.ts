@@ -153,6 +153,8 @@ class LBSolver {
   private _outputFilePath: string;
   private _eqn_str: string | null = null;
 
+  // json variables for the lb solver and every time the endpoint is called the json variable is updated.
+
   // #TDB base class for the boundary conditions
   // for each type of boundary conditions there will be a child class and child class will extend the base class
   // some members of the boundry condition class type will be a enum, data should be a vector, list of boundary condn bassed on interface class.
@@ -404,10 +406,12 @@ router.post("/:lbId/eqn_str", (req, res) => {
   const solver = solverManager.getSolver(Number(req.params.lbId));
   if (!solver) return res.status(404).json({ error: "Solver not found" });
 
-  solver.setEquation(req.body.eqn_str);
-  solver.write();
+  solver.setEquation(req.body.eqn_str); // later set json variable.
+  solver.write(); // write to memory and json has to be constructed by the memory (not write to disk)
 
-  res.json({ success: true });
+  res.json({ success: true }); // return json variable and success
+  // json variable will be rendered by the tree on client side.
+  // after launch input.json will be generated using json variable.
 });
 
 // INITIAL CONDITIONS
