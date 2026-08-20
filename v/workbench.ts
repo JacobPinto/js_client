@@ -16,6 +16,7 @@ export class Workbench {
   private _bottomPanel: BottomPanel | null;
 
   private _activeToolbar: Toolbar | null = null;
+  private _toolbarExpanded: boolean = false;
 
   constructor(
     name: string,
@@ -37,7 +38,7 @@ export class Workbench {
     this._container = document.createElement("div");
 
     this._container.className =
-      "grid h-full w-full min-h-0 bg-[#eef2f7] grid-rows-[auto_auto_1fr_auto]";
+      "grid h-full w-full min-h-0 bg-[#eef2f7] grid-rows-[auto_auto_minmax(0,1fr)_auto]";
 
     //
     // Toolbar selector
@@ -45,8 +46,7 @@ export class Workbench {
 
     this._toolbarSelector = document.createElement("div");
 
-    this._toolbarSelector.className =
-      "flex border-b border-gray-300 bg-white";
+    this._toolbarSelector.className = "flex border-b border-gray-300 bg-white";
 
     //
     // Toolbar container
@@ -55,7 +55,7 @@ export class Workbench {
     this._toolbarContainer = document.createElement("div");
 
     this._toolbarContainer.className =
-      "flex flex-wrap gap-3 p-4 border-b border-gray-300 bg-white";
+      "flex flex-wrap gap-3 p-4 border-b border-gray-300 bg-white hidden";
 
     //
     // Workspace
@@ -65,10 +65,10 @@ export class Workbench {
 
     this._workspace.className =
       "relative min-h-[480px] overflow-hidden bg-[#e9edf6]";
-    this._workspace.style.minHeight = "0";
 
     const canvasWrapper = document.createElement("div");
-    canvasWrapper.className = "absolute inset-0 flex items-start justify-center p-6";
+    canvasWrapper.className =
+      "absolute inset-0 flex items-start justify-center p-6";
     canvasWrapper.style.minHeight = "0";
 
     if (this._canvas) {
@@ -95,40 +95,31 @@ export class Workbench {
         "px-6 py-3 border-b-2 border-transparent font-medium text-gray-700 hover:bg-gray-50";
 
       button.onclick = () => {
-        this._toolbarSelector
-          .querySelectorAll("button")
-          .forEach((b) => {
-            b.classList.remove(
-              "border-blue-500",
-              "text-blue-600",
-              "bg-blue-50",
-            );
+        if (this._activeToolbar === toolbar) {
+          this._toolbarExpanded = !this._toolbarExpanded;
 
-            b.classList.add(
-              "border-transparent",
-              "text-gray-700",
-            );
-          });
+          this.updateToolbarVisibility();
 
-        button.classList.remove(
-          "border-transparent",
-          "text-gray-700",
-        );
+          if (!this._toolbarExpanded) {
+            this._overlay?.hide();
+          }
 
-        button.classList.add(
-          "border-blue-500",
-          "text-blue-600",
-          "bg-blue-50",
-        );
+          return;
+        }
+        this._toolbarSelector.querySelectorAll("button").forEach((b) => {
+          b.classList.remove("border-blue-500", "text-blue-600", "bg-blue-50");
+
+          b.classList.add("border-transparent", "text-gray-700");
+        });
+
+        button.classList.remove("border-transparent", "text-gray-700");
+
+        button.classList.add("border-blue-500", "text-blue-600", "bg-blue-50");
 
         this.showToolbar(toolbar);
       };
 
       this._toolbarSelector.appendChild(button);
-
-      if (index === 0) {
-        button.click();
-      }
     });
 
     //
@@ -147,19 +138,26 @@ export class Workbench {
   }
 
   private showToolbar(toolbar: Toolbar): void {
-    if (toolbar === this._activeToolbar) return;
-
     this._activeToolbar = toolbar;
+    this._toolbarExpanded = true;
 
     toolbar.renderButtons((title, view) => {
       this._overlay?.show(title, view);
     });
 
-    this._toolbarContainer.replaceChildren(
-      toolbar.getElement(),
-    );
+    this._toolbarContainer.replaceChildren(toolbar.getElement());
+
+    this.updateToolbarVisibility();
 
     this._overlay?.hide();
+  }
+
+  private updateToolbarVisibility(): void {
+    if (this._toolbarExpanded) {
+      this._toolbarContainer.classList.remove("hidden");
+    } else {
+      this._toolbarContainer.classList.add("hidden");
+    }
   }
 
   getElement(): HTMLElement {
