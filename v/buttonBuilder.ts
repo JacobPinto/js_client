@@ -5,7 +5,8 @@ import {
   RadioButton, 
   FileEntry, 
   Dropdown,
-  SimpleButton 
+  SimpleButton,
+  ActionButton
 } from './button.js';
 import { FormElementParam, ButtonType } from './buttonParams.js';
 import { ControllerSimEngine } from '../c/controllerSimEngine.js';
@@ -75,6 +76,8 @@ export class ButtonBuilder {
         return new Dropdown(this._params,  this._controller);
       case SimpleButton:
         return new SimpleButton(this._params,  this._controller);
+      case ActionButton:
+        return new ActionButton(this._params,  this._controller);
       default:
         throw new Error('Unknown button type');
     }

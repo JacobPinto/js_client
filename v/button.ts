@@ -135,6 +135,27 @@ export class SimpleButton extends InputElement {
   }
 }
 
+// ActionButton
+
+export class ActionButton extends InputElement {
+  getView(): HTMLElement {
+    if (this._view) return this._view;
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = this._submitLabel ?? this._displayName;
+    button.className = SUBMIT;
+
+    button.addEventListener("click", () => {
+      this._onClick();
+    });
+
+    this._view = button;
+    return this._view;
+  }
+}
+
+
 //TextEntryWithButton
 
 export class TextEntryWithButton extends InputElement {

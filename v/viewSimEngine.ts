@@ -4,6 +4,7 @@ import {
   TextEntryWithButton,
   TextEntryWithDropdownAndButton,
   FileEntry,
+  ActionButton,
   Dropdown,
 } from "./button.js";
 import { ButtonBuilder } from "./buttonBuilder.js";
@@ -408,6 +409,20 @@ export class ViewSimEngine {
       })
       .build();
 
+      const launchButton = buttonBuilder
+      .setButtonType(ActionButton)
+      .setButtonName("Launch")
+      .setButtonDisplayName("Launch")
+      .setOnClick(async function (this: ActionButton) {
+        const lbId = this._controller.model.lbId.getData();
+        if (lbId == null || Number.isNaN(lbId)) {
+          console.error("Invalid lbId");
+          return;
+        }
+        await this._controller.onClickLaunch(lbId);
+      })
+      .build();
+
     this._explorerView = new ExplorerView();
 
     // Create canvas and wire state changes to controller
@@ -435,6 +450,7 @@ export class ViewSimEngine {
       eqbutton1,
       runButton,
       solverButton,
+      launchButton,
     ]);
 
     // Output panel

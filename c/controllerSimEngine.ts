@@ -345,7 +345,6 @@ export class ControllerSimEngine {
   // CREATE SOLVER
   public async createSolver() {
     try {
-
       const lbresult = await serverRequest({
         method: "POST",
         endpoint: `/lb_solver`,
@@ -462,7 +461,7 @@ export class ControllerSimEngine {
   // CAMERA STATE HANDLING
   /**
    * Handle camera state changes from Canvas component
-   * 
+   *
    * This implements Step 2 of the rendering pipeline:
    * Receives camera state (pan, zoom, rotate) from Canvas
    * Sends to server's /camera endpoint to write camera.json
@@ -494,10 +493,32 @@ export class ControllerSimEngine {
 
       this._model.setOutputMessage("Camera state updated");
     } catch (err) {
-      console.error("[Controller] Camera update failed:", (err as Error).message);
+      console.error(
+        "[Controller] Camera update failed:",
+        (err as Error).message,
+      );
       this._model.setOutputMessage(
         `Camera update failed: ${(err as Error).message}`,
       );
+    }
+  }
+
+  public async onClickLaunch(lbId: number): Promise<void> {
+    try {
+      await serverRequest({
+        method: "POST",
+        endpoint: `/lb_solver/${lbId}/launch`,
+        body: {},
+      });
+
+      this._model.setOutputMessage(`Solver ${lbId} launched`);
+    } catch (err) {
+      console.error(
+        "[Controller] onClickLaunch failed:",
+        (err as Error).message,
+      );
+
+      this._model.setOutputMessage(`Launch failed: ${(err as Error).message}`);
     }
   }
 }
