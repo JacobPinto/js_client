@@ -96,28 +96,6 @@ export class ViewSimEngine {
       })
       .build() as RadioButton;
 
-    // Client Form Button
-    const clientForm = buttonBuilder
-      .setButtonType(TextEntryWithButton)
-      .setButtonName("ClientForm")
-      .setButtonDisplayName("Create Client")
-      .setSubmitLabel("Submit")
-      .setQuestions({
-        name: "Client Name",
-        email: "Client Email",
-      })
-      .setUpdate(function (this: TextEntryWithButton) {
-        const name = this.getFieldValue("name");
-        const email = this.getFieldValue("email");
-
-        if (name) this._controller.onClientNameChange(name);
-        if (email) this._controller.onClientEmailChange(email);
-      })
-      .setOnClick(function (this: TextEntryWithButton, e: Event) {
-        e.preventDefault();
-        this._controller.submitClient();
-      })
-      .build();
 
     const physicalParams = buttonBuilder
       .setButtonType(TextEntryWithDropdownAndButton)
@@ -413,10 +391,10 @@ export class ViewSimEngine {
     const runButton = buttonBuilder
       .setButtonType(TextEntryWithButton)
       .setButtonName("Run")
-      .setButtonDisplayName("Run Simulation")
-      .setSubmitLabel("Run")
+      .setButtonDisplayName("Run Parameters")
+      .setSubmitLabel("Submit")
       .setQuestions({
-        run: "Run",
+        run: "Iteration Count",
       })
       .setUpdate(function (this: TextEntryWithButton) {
         const run = Number(this.getFieldValue("run"));
@@ -456,7 +434,6 @@ export class ViewSimEngine {
       boundaryConditionButton,
       eqbutton1,
       runButton,
-      clientForm,
       solverButton,
     ]);
 
