@@ -3,6 +3,6 @@ export const ServerConfig = {
     host: '127.0.0.1',  // Listen on all interfaces (allows WSL/external connections)
     //workdir: '/home/jacob137/testing/js_client/dist/workdir', // working directory for the server
     //binaryPath: '/home/jacob137/testing/simEngine/install/bin', // path to the Talos binary
-    workdir: "D:/PROJECT/js_client/dist/workdir",
+    workdir: "/home/muziba/project/js_client/dist/workdir",
     binaryPath: '/home/muziba/install/bin' // path to the Talos binary
 }
