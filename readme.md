@@ -38,3 +38,7 @@ git checkout -b branch_muziba origin/master
 git checkout -b branch_jacob origin/master
 
 Bugs: In server/lbSolver there is a duplication of "input.json" name.
+
+
+// launch command
+/home/muziba/install/bin/Talos solver lbm -if /mnt/d/PROJECT/js_client/dist/workdir/Lbm/1/input.json -of /mnt/d/PROJECT/js_client/dist/workdir/Lbm/1
