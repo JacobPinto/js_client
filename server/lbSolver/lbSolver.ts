@@ -1,5 +1,5 @@
 import express from "express";
-import fs, { existsSync, mkdirSync } from "fs";
+import fs, { existsSync, mkdirSync, readdirSync } from "fs";
 import { spawn } from "child_process";
 import jsonWriter from "../base/jsonWriter.js";
 import path from "path";
@@ -323,9 +323,21 @@ class LBSolverManager {
 
   loadFromFile() {
     try {
-      const simulationPath = path.join(__dirname, "../../input.json");
+      const solverRoot = path.join(ServerConfig.workdir, this._privateSolverFolder);
+      if (!fs.existsSync(solverRoot)) {
+        return;
+      }
 
-      if (fs.existsSync(simulationPath)) {
+      for (const folder of readdirSync(solverRoot, {withFileTypes: true})) {
+        if (!folder.isDirectory() || !/^\d+$/.test(folder.name)) {
+          continue;
+        }
+
+        const simulationPath = path.join(solverRoot, folder.name, this._binaryInputFile);
+        if (!fs.existsSync(simulationPath)) {
+          continue;
+        }
+
         const data = JSON.parse(fs.readFileSync(simulationPath, "utf-8"));
 
         // Load all solvers from the 'lb_solver' array

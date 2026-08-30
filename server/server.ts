@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';  
 import path from 'path';
 import {fileURLToPath} from 'url';
-//import fs from 'fs';
+import {existsSync, readdirSync, readFileSync} from 'fs';
 
 import { ServerConfig } from './serverConfig.js';
 // import userRouter from './user/user.js'; // use the default export
@@ -18,6 +18,7 @@ import LBSolverRouter from './lbSolver/lbSolver.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const staticRoot = path.join(process.cwd(), 'dist');
 
 // not a constructor but rather a function (may be singleton pattern)
 const app = express();
@@ -42,7 +43,44 @@ app.use(express.json()); // for parsing application/json
 //================================
 
 // Serve static files from project root
-app.use(express.static(path.join(__dirname, '..')));
+// finds solver dir, list subdirs, reads input.json, returns array of {id, data} objects
+app.use(express.static(staticRoot));
+
+app.get('/workdir/lbm', (req, res) => {
+  const solverRoot = path.join(ServerConfig.workdir, 'Lbm');
+
+  if (!existsSync(solverRoot)) {
+    res.json([]);
+    return;
+  }
+
+  const entries: Array<{id: number; data: unknown}> = [];
+
+  for (const folder of readdirSync(solverRoot, {withFileTypes: true})) {
+    if (!folder.isDirectory() || !/^\d+$/.test(folder.name)) {
+      continue;
+    }
+
+    const inputPath = path.join(solverRoot, folder.name, 'input.json');
+    if (!existsSync(inputPath)) {
+      continue;
+    }
+
+    try {
+      const raw = readFileSync(inputPath, 'utf-8');
+      entries.push({
+        id: Number(folder.name),
+        data: JSON.parse(raw),
+      });
+    } catch (error) {
+      console.warn(`Failed to read LBM input for ${folder.name}:`, error);
+    }
+  }
+
+  res.json(entries);
+});
+
+app.use('/workdir', express.static(ServerConfig.workdir));
 
 // Routers
 //app.use("/user", userRouter); // For all user related endpoints
@@ -93,7 +131,11 @@ app.use("/camera", cameraRouter);
 // GET endpoint for test.html (main app entry)
 app.get('/', (req, res) => { 
   console.log("get req");
-  res.sendFile(path.join(__dirname, '..', 'index.html'));
+  res.sendFile(path.join(staticRoot, 'index.html'));
+});
+
+app.get('/favicon.ico', (req, res) => {
+  res.status(204).end();
 });
 
 // Routes to split up the main server file
