@@ -480,6 +480,7 @@ export class ViewSimEngine {
 
     // register output as observer for model notifications
     controller.model.outputMessage.register(this._output);
+    controller.model.logMessage.register(this._log);
   } // end constructor
 
   render(): void {

@@ -491,13 +491,15 @@ export class ControllerSimEngine {
         throw new Error(`Server error: ${response.status}`);
       }
 
-      this._model.setOutputMessage("Camera state updated");
+      this._model.setLogMessage(
+        `Camera state updated: pan=(${payload.pan.x}, ${payload.pan.y}), zoom=${payload.zoom}, rotate=(${payload.rotate.azimuth}, ${payload.rotate.elevation})`,
+      );
     } catch (err) {
       console.error(
         "[Controller] Camera update failed:",
         (err as Error).message,
       );
-      this._model.setOutputMessage(
+      this._model.setLogMessage(
         `Camera update failed: ${(err as Error).message}`,
       );
     }

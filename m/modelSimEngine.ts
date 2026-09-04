@@ -22,6 +22,7 @@ export class ModelSimEngine {
   private _accelerationUnit = new ModelGeneric<AccelerationUnit>();
 
   private _outputMessage = new ModelGeneric<string>();
+  private _logMessage = new ModelGeneric<string>();
 
   private _uploadedFile = new ModelGeneric<File>();
 
@@ -93,6 +94,10 @@ export class ModelSimEngine {
 
   public get outputMessage() {
     return this._outputMessage;
+  }
+
+  public get logMessage() {
+    return this._logMessage;
   }
 
   public get uploadedFile() {
@@ -200,6 +205,10 @@ export class ModelSimEngine {
 
   public setOutputMessage(msg: string) {
     this._outputMessage.setData(msg);
+  }
+
+  public setLogMessage(msg: string) { 
+    this._logMessage.setData(msg);
   }
 
   public setUploadedFile(file: File) {
