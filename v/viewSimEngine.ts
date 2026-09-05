@@ -423,11 +423,21 @@ export class ViewSimEngine {
       })
       .build();
 
-    this._explorerView = new ExplorerView();
-
-    // Create canvas and wire state changes to controller
+    // Create canvas and wire state changes to controller.
     // Canvas displays server-rendered output.jpeg and captures mouse interactions
+    // Canvas is a fixed .
     this._canvas = new Canvas();
+
+    /*
+     * Explorer is mounted INSIDE the fixed canvas
+     * It therefore occupies the left side 
+     * without becoming a separate application column.
+     *
+     */
+    this._explorerView = new ExplorerView();
+    this._canvas.getElement().appendChild(
+      this._explorerView.getElement(),
+    );
 
     this._canvas.onStateChange((state) => {
       // When user interacts with canvas (pan/zoom/rotate), send state to controller
@@ -485,20 +495,42 @@ export class ViewSimEngine {
 
   render(): void {
     const root = document.getElementById("app");
-    if (root) {
-      const container = document.createElement("div");
-      container.className = "flex h-screen w-full overflow-hidden";
 
-      // Explorer on the left
-      container.appendChild(this._explorerView.getElement());
-
-      // Workbench / Canvas on the right
-      const workbenchContainer = this._workbench.getElement();
-
-      workbenchContainer.classList.add("flex-1", "min-w-0");
-
-      container.appendChild(workbenchContainer);
-      root.appendChild(container);
+    if (!root) {
+      return;
     }
+
+    root.innerHTML = "";
+
+    /*
+     * Workbench owns :
+     *
+     *   Toolbar
+     *   Fixed Canvas 
+     *   BottomPanel
+     *
+     * Explorer has already been mounted inside the Canvas
+     * container in the constructor.
+     */
+    const container = document.createElement("div");
+
+    container.className =
+      "flex h-screen w-full overflow-hidden";
+
+    const workbenchContainer =
+      this._workbench.getElement();
+
+    workbenchContainer.classList.add(
+      "flex-1",
+      "min-w-0",
+      "h-full",
+      "overflow-hidden",
+    );
+
+    container.appendChild(
+      workbenchContainer,
+    );
+
+    root.appendChild(container);
   }
 }
