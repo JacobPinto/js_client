@@ -27,14 +27,18 @@ function getType(value: unknown): TreeNodeType {
   }
 }
 
-// Generate a key for array items, preferring 'id' field if available
+// Generate a key for array items, preferring an identifier field if available
 function getArrayItemKey(item: unknown, index: number): string {
-  // Look for id field in objects
   if (item !== null && typeof item === "object" && !Array.isArray(item)) {
     const record = item as Record<string, unknown>;
 
-    if (Object.prototype.hasOwnProperty.call(record, "id")) {
-      const idValue = record.id;
+    for (const field of ["id", "gridId", "blockId"]) {
+      if (!Object.prototype.hasOwnProperty.call(record, field)) {
+        continue;
+      }
+
+      const idValue = record[field];
+
       // Use numeric id
       if (typeof idValue === "number" && Number.isFinite(idValue)) {
         return String(idValue);
@@ -52,10 +56,10 @@ function getArrayItemKey(item: unknown, index: number): string {
 }
 
 // Convert JSON to hierarchical tree structure
-export function jsonToTree(value: unknown, key = "root"): TreeNode {
+export function jsonToTree(value: unknown, key = "lbm"): TreeNode {
   const type = getType(value);
 
-  // Leaf nodes: primitives and nulls
+  // Leaf nodes: primitives and nulls 
   if (value === null || typeof value !== "object") {
     return {key, value, type};
   }

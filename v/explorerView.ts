@@ -1,6 +1,6 @@
 import { icons } from "./assets/icons.js";
 import type { TreeNode } from "../explorer/explorer/TreeNode.js";
-import { readInputJson } from "../explorer/explorer/inputReader.js";
+import { readSolversJson, readGeometryJson, readGridJson } from "../explorer/explorer/inputReader.js";
 import { jsonToTree } from "../explorer/explorer/jsonTreeBuilder.js";
 
 /**
@@ -61,17 +61,28 @@ export class ExplorerView {
    */
   private async loadExplorer(): Promise<void> {
     try {
-      // Read JSON data from input file
-      const json = await readInputJson();
-      // Convert flat JSON to hierarchical tree structure
-      this._rootNode = jsonToTree(json);
+      const [solvers, grid, geometry] = await Promise.all([
+        readSolversJson(),
+        readGridJson(),
+        readGeometryJson(),
+      ]);
+
+      this._rootNode = jsonToTree({
+        solvers,
+        grid,
+        geometry,
+      }, "simulation");
+
       // Render the tree in the UI
       this.renderTree();
     } catch (error) {
-      console.error("Failed to load input.json:", error);
-      this._body.textContent =
-        "Failed to load input.json";
+      console.error("Failed to load explorer data:", error);
+      this._body.textContent = "Failed to load explorer data";
     }
+  }
+
+  public async refresh(): Promise<void> {
+    await this.loadExplorer();
   }
 
   private renderTree(): void {

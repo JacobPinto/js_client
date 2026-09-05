@@ -317,6 +317,10 @@ class LBSolverManager {
     return this.solvers.get(id);
   }
 
+  toJSON() {
+    return Array.from(this.solvers.values(), (solver) => solver.toJSON());
+  }
+
   deleteSolver(id: number) {
     return this.solvers.delete(id);
   }
@@ -394,6 +398,11 @@ solverManager.loadFromFile();
 
 //routes
 
+// GET SOLVERS
+router.get("/", (_req, res) => {
+  res.json(solverManager.toJSON());
+});
+
 // CREATE SOLVER
 // curl -X POST http://localhost:4000/lb_solver
 router.post("/", (req, res) => {
@@ -405,7 +414,7 @@ router.post("/", (req, res) => {
     if (!solver) {
       throw new Error("Failed to create solver");
     }
-    solver.write(); // #TBD remove
+    //solver.write(); // #TBD remove
 
     res.json({ success: true, lbId, solver });
   } catch (err: any) {
@@ -419,7 +428,7 @@ router.post("/:lbId/eqn_str", (req, res) => {
   if (!solver) return res.status(404).json({ error: "Solver not found" });
 
   solver.setEquation(req.body.eqn_str); // later set json variable.
-  solver.write(); // write to memory and json has to be constructed by the memory (not write to disk)
+  //solver.write(); // write to memory and json has to be constructed by the memory (not write to disk)
 
   res.json({ success: true }); // return json variable and success
   // json variable will be rendered by the tree on client side.
@@ -433,7 +442,7 @@ router.post("/:lbId/initial_conditions", (req, res) => {
 
   const { velocity, viscosity } = req.body;
   solver.setInitialConditions(velocity, viscosity);
-  solver.write();
+  //solver.write();
 
   res.json({ success: true });
 });
@@ -473,7 +482,7 @@ router.post("/:lbId/boundary_condition", (req, res) => {
 
   solver.addBoundaryCondition(bc);
 
-  solver.write();
+  //solver.write();
 
   res.json({
     success: true,
@@ -498,7 +507,7 @@ router.post("/:lbId/run", (req, res) => {
 
   solver.setRun(iterationCount);
 
-  solver.write();
+  //solver.write();
 
   res.json({ success: true });
 });

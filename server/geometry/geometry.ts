@@ -74,6 +74,13 @@ class GeometryManager {
     );
   }
 
+  toJSON() {
+    return Array.from(
+      this._geometries.values(),
+      (geometry) => geometry.toJSON()
+    );
+  }
+
   deleteGeometry(id: number) {
     return this._geometries.delete(id);
   }
@@ -161,13 +168,19 @@ export function loadGeometryFromFile(
     geometry
   );
 
-  geometry.write();
+  //geometry.write();
 
   return fs.readFileSync(
     filePath,
     "utf-8"
   );
 }
+
+router.get("/", (req, res) => {
+  res.json(
+    geometryManager.toJSON()
+  );
+});
 
 router.post(
   "/loadfile",
@@ -220,7 +233,7 @@ router.post(
         geometry
       );
 
-      geometry.write();
+      //geometry.write();
 
       console.log(
         `[Geometry] Loaded ${req.file.originalname} (id=${geometryId})`

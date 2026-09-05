@@ -1,28 +1,29 @@
-type LbmInputEntry = {
-  id: number;
-  data: unknown;
-};
-
-export async function readInputJson(): Promise<unknown> {
-  const response = await fetch("/workdir/lbm");
+export async function readSolversJson(): Promise<unknown> {
+  const response = await fetch("/lb_solver");
 
   if (!response.ok) {
-    throw new Error(`Unable to read Lbm workdir: ${response.status}`);
+    throw new Error(`Unable to read solvers: ${response.status}`);
   }
 
-  const entries = (await response.json()) as LbmInputEntry[];
+  return response.json();
+}
 
-  const root: Record<string, Record<string, Record<string, unknown>>> = {
-    workdir: {
-      Lbm: {},
-    },
-  };
+export async function readGridJson(): Promise<unknown> {
+  const response = await fetch("/grid");
 
-  for (const entry of entries) {
-    root.workdir.Lbm[String(entry.id)] = {
-      "input.json": entry.data,
-    };
+  if (!response.ok) {
+    throw new Error(`Unable to read grids: ${response.status}`);
   }
 
-  return root;
+  return response.json();
+}
+
+export async function readGeometryJson(): Promise<unknown> {
+  const response = await fetch("/geometry");
+
+  if (!response.ok) {
+    throw new Error(`Unable to read geometry: ${response.status}`);
+  }
+
+  return response.json();
 }

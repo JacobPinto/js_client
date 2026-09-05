@@ -135,6 +135,10 @@ class GridManager {
     return this._grids.get(gridId);
   }
 
+  toJSON() {
+    return Array.from(this._grids.values(), (grid) => grid.toJSON());
+  }
+
   deleteGrid(gridId: number) {
     return this._grids.delete(gridId);
   }
@@ -190,6 +194,10 @@ gridManager.loadFromFile();
    ROUTES
 ========================= */
 
+router.get("/", (req, res) => {
+  res.json(gridManager.toJSON());
+});
+
 // CREATE GRID
 router.post("/", (req, res) => {
   try {
@@ -199,7 +207,7 @@ router.post("/", (req, res) => {
     if (!grid) {
       throw new Error("Failed to create grid");
     }
-    grid.write(); 
+    //grid.write(); 
 
     res.json({ success: true, gridId, grid });
   } catch (err: any) {
@@ -219,7 +227,7 @@ router.post("/:gridId/block", (req, res) => {
 
     const block = new Block(blockId, nb_points, start_coords, end_coords);
     grid.addBlock(block);
-    grid.write(); 
+    //grid.write(); 
 
     res.json({ success: true, block });
   } catch (err: any) {
@@ -235,7 +243,7 @@ router.delete("/:gridId/block/:blockId", (req, res) => {
   const removed = grid.removeBlock(Number(req.params.blockId));
   if (!removed) return res.status(404).json({ error: "Block not found" });
 
-  grid.write();
+  //grid.write();
   res.json({ success: true });
 });
 
