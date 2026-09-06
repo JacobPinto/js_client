@@ -430,7 +430,7 @@ router.post("/:lbId/eqn_str", (req, res) => {
   solver.setEquation(req.body.eqn_str); // later set json variable.
   //solver.write(); // write to memory and json has to be constructed by the memory (not write to disk)
 
-  res.json({ success: true }); // return json variable and success
+  res.json({ success: true, solver: solver.toJSON() }); // return json variable and success
   // json variable will be rendered by the tree on client side.
   // after launch input.json will be generated using json variable.
 });
@@ -444,7 +444,7 @@ router.post("/:lbId/initial_conditions", (req, res) => {
   solver.setInitialConditions(velocity, viscosity);
   //solver.write();
 
-  res.json({ success: true });
+  res.json({ success: true, solver: solver.toJSON() });
 });
 
 // ADD BC
@@ -487,6 +487,7 @@ router.post("/:lbId/boundary_condition", (req, res) => {
   res.json({
     success: true,
     bcId,
+    solver: solver.toJSON()
   });
 });
 
@@ -509,7 +510,7 @@ router.post("/:lbId/run", (req, res) => {
 
   //solver.write();
 
-  res.json({ success: true });
+  res.json({ success: true, solver: solver.toJSON() });
 });
 
 

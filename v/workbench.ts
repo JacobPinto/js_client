@@ -68,7 +68,7 @@ export class Workbench {
 
     const canvasWrapper = document.createElement("div");
     canvasWrapper.className =
-      "absolute inset-0 flex items-start justify-center p-6";
+      "absolute inset-0 flex items-start justify-start";
     canvasWrapper.style.minHeight = "0";
 
     if (this._canvas) {

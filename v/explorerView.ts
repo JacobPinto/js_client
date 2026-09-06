@@ -218,6 +218,20 @@ export class ExplorerView {
 
     header.appendChild(title);
 
+    const refreshButton =
+      document.createElement("button");
+
+    refreshButton.className =
+      "p-1 text-gray-500 " +
+      "hover:text-gray-700 " +
+      "transition-colors";
+
+    refreshButton.title = "Refresh Explorer";
+    refreshButton.innerHTML = icons.refresh();
+    refreshButton.addEventListener("click", () => {
+      void this.refresh();
+    });
+
     this._collapseButton =
       document.createElement("button");
 
@@ -235,6 +249,10 @@ export class ExplorerView {
     this._collapseButton.addEventListener(
       "click",
       () => this.toggle(),
+    );
+
+    header.appendChild(
+      refreshButton,
     );
 
     header.appendChild(
