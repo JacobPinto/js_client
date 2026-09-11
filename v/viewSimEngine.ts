@@ -460,8 +460,9 @@ export class ViewSimEngine {
       eqbutton1,
       runButton,
       solverButton,
-      launchButton,
     ]);
+
+    const launch = new Toolbar("Launch", [launchButton]);
 
     // Output panel
     this._output = new OutputPanel("Output");
@@ -482,7 +483,7 @@ export class ViewSimEngine {
     // Create workbench with canvas and overlay
     this._workbench = new Workbench(
       "mainWorkbench",
-      [geometry, grid, LBSolver],
+      [geometry, grid, LBSolver, launch],
       this._canvas,
       this._overlay,
       this._bottomPanel,
