@@ -27,3 +27,17 @@ export async function readGeometryJson(): Promise<unknown> {
 
   return response.json();
 }
+
+export async function readState(): Promise<{
+  solvers: unknown;
+  grid: unknown;
+  geometry: unknown;
+}> {
+  const [solvers, grid, geometry] = await Promise.all([
+    readSolversJson(),
+    readGridJson(),
+    readGeometryJson(),
+  ]);
+
+  return { solvers, grid, geometry };
+}

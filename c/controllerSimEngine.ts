@@ -3,6 +3,7 @@ import { SpeedUnit, AccelerationUnit } from "../m/quantities.js";
 
 import { ModelSimEngine } from "../m/modelSimEngine.js";
 import { CameraState } from "../v/canvas.js";
+import { readState } from "../explorer/explorer/inputReader.js";
 
 /*
 interface for server requests.
@@ -46,6 +47,11 @@ export class ControllerSimEngine {
   // Getters
   public get model(): ModelSimEngine {
     return this._model;
+  }
+
+  public async refreshState(): Promise<void> {
+    const state = await readState();
+    this._model.setState(state);
   }
 
   /* public updateSoftwareVersion(version: number): void {
@@ -211,6 +217,7 @@ export class ControllerSimEngine {
       const data = await response.json();
 
       console.log("[Controller] File uploaded:", data);
+      await this.refreshState();
       this.model.setOutputMessage("File uploaded successfully");
     } catch (err) {
       console.error("[Controller] Upload error:", (err as Error).message);
@@ -333,6 +340,7 @@ export class ControllerSimEngine {
       });
 
       this._model.setOutputMessage("block added to grid");
+      await this.refreshState();
       console.log(result);
     } catch (err) {
       console.error("[Controller] submit failed:", (err as Error).message);
@@ -354,6 +362,7 @@ export class ControllerSimEngine {
       const lbId = lbresult.lbId;
       this._model.setLbId(lbId);
 
+      await this.refreshState();
       this._model.setOutputMessage(`Solver ${lbId} created`);
     } catch (err) {
       console.error(
@@ -376,6 +385,7 @@ export class ControllerSimEngine {
         body: { eqn_str: this._model.eqn_str.getData() },
       });
 
+      await this.refreshState();
       this._model.setOutputMessage("Equation string submitted");
     } catch (err) {
       console.error(
@@ -401,6 +411,7 @@ export class ControllerSimEngine {
         },
       });
 
+      await this.refreshState();
       this._model.setOutputMessage("Initial conditions submitted");
     } catch (err) {
       console.error(
@@ -429,6 +440,7 @@ export class ControllerSimEngine {
         },
       });
 
+      await this.refreshState();
       this._model.setOutputMessage("Boundary condition added");
     } catch (err) {
       console.error(
@@ -451,6 +463,7 @@ export class ControllerSimEngine {
         body: { iterationCount: this._model.run.getData() },
       });
 
+      await this.refreshState();
       this._model.setOutputMessage("Run submitted");
     } catch (err) {
       console.error("[Controller] submitRun failed:", (err as Error).message);

@@ -435,6 +435,13 @@ export class ViewSimEngine {
      *
      */
     this._explorerView = new ExplorerView();
+
+    // Subscribe the explorer to state changes. When the model
+    // receives new JSON, it calls ExplorerView.update(), which rebuilds the tree.
+    controller.model.state.register(this._explorerView);
+    void controller.refreshState().catch((error: unknown) => {
+      console.error("Failed to load explorer data:", error);
+    });
     this._canvas.getElement().appendChild(
       this._explorerView.getElement(),
     );

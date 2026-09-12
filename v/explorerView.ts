@@ -1,6 +1,6 @@
 import { icons } from "./assets/icons.js";
+import type { Observer } from "../m/modelObserver.js";
 import type { TreeNode } from "../explorer/explorer/TreeNode.js";
-import { readSolversJson, readGeometryJson, readGridJson } from "../explorer/explorer/inputReader.js";
 import { jsonToTree } from "../explorer/explorer/jsonTreeBuilder.js";
 
 /**
@@ -14,7 +14,7 @@ import { jsonToTree } from "../explorer/explorer/jsonTreeBuilder.js";
  * - Positioned inside the Canvas container
  * - Never reaches or covers the BottomPanel
  */
-export class ExplorerView {
+export class ExplorerView implements Observer {
   private _container: HTMLDivElement;
   private _panel: HTMLDivElement;
   private _body!: HTMLDivElement;
@@ -52,37 +52,15 @@ export class ExplorerView {
     this._build();
 
     this._container.appendChild(this._panel);
-    // Load and render tree data asynchronously
-    void this.loadExplorer();
   }
 
-  /**
-   * Asynchronously loads JSON data and converts it to a tree structure for display.
-   */
-  private async loadExplorer(): Promise<void> {
-    try {
-      const [solvers, grid, geometry] = await Promise.all([
-        readSolversJson(),
-        readGridJson(),
-        readGeometryJson(),
-      ]);
-
-      this._rootNode = jsonToTree({
-        solvers,
-        grid,
-        geometry,
-      }, "simulation");
-
-      // Render the tree in the UI
-      this.renderTree();
-    } catch (error) {
-      console.error("Failed to load explorer data:", error);
-      this._body.textContent = "Failed to load explorer data";
-    }
+  public update(data: unknown): void {
+    this.refresh(data);
   }
 
-  public async refresh(): Promise<void> {
-    await this.loadExplorer();
+  public refresh(data: unknown): void {
+    this._rootNode = jsonToTree(data, "simulation");
+    this.renderTree();
   }
 
   private renderTree(): void {
@@ -218,20 +196,6 @@ export class ExplorerView {
 
     header.appendChild(title);
 
-    const refreshButton =
-      document.createElement("button");
-
-    refreshButton.className =
-      "p-1 text-gray-500 " +
-      "hover:text-gray-700 " +
-      "transition-colors";
-
-    refreshButton.title = "Refresh Explorer";
-    refreshButton.innerHTML = icons.refresh();
-    refreshButton.addEventListener("click", () => {
-      void this.refresh();
-    });
-
     this._collapseButton =
       document.createElement("button");
 
@@ -249,10 +213,6 @@ export class ExplorerView {
     this._collapseButton.addEventListener(
       "click",
       () => this.toggle(),
-    );
-
-    header.appendChild(
-      refreshButton,
     );
 
     header.appendChild(

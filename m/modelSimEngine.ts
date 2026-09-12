@@ -5,6 +5,8 @@ import { ModelGeneric } from "../m/modelGeneric.js";
 import { Dimensions, ShaderType, VertexFormat } from "../m/modelEnums.js";
 
 export class ModelSimEngine {
+  private _state = new ModelGeneric<unknown>();
+
   // The smaller models help to build the larger simulation model.
   private _dimension: ModelGeneric<Dimensions>;
   private _shader: ModelGeneric<ShaderType>;
@@ -62,6 +64,10 @@ export class ModelSimEngine {
 
   public get vertex(): ModelGeneric<VertexFormat> {
     return this._vertex;
+  }
+
+  public get state(): ModelGeneric<unknown> {
+    return this._state;
   }
 
   public get clientName(): ModelGeneric<string> {
@@ -158,6 +164,10 @@ export class ModelSimEngine {
 
   public get run() {
     return this._run;
+  }
+
+  public setState(state: unknown): void {
+    this._state.setData(state);
   }
 
   // Setters
