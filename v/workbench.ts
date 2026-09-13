@@ -24,6 +24,7 @@ export class Workbench {
     canvas?: Canvas,
     overlay?: OverlayPanel,
     bottomPanel?: BottomPanel,
+    onToolbarChange?: (toolbarName: string) => void,
   ) {
     this._toolbars = toolbars;
 
@@ -117,6 +118,7 @@ export class Workbench {
         button.classList.add("border-blue-500", "text-blue-600", "bg-blue-50");
 
         this.showToolbar(toolbar);
+        onToolbarChange?.(toolbar.getName());
       };
 
       this._toolbarSelector.appendChild(button);

@@ -21,6 +21,8 @@ export class ExplorerView implements Observer {
   private _collapseButton!: HTMLButtonElement;
   // Root node of the tree structure loaded from JSON
   private _rootNode: TreeNode | null = null;
+  private _state: unknown;
+  private _activeToolbar: string | null = null;
   private _collapsed = false;
 
   private readonly EXPANDED_WIDTH = "w-[260px]";
@@ -59,8 +61,38 @@ export class ExplorerView implements Observer {
   }
 
   public refresh(data: unknown): void {
-    this._rootNode = jsonToTree(data, "simulation");
+    this._state = data;
+    this._rootNode = this._activeToolbar
+      ? jsonToTree(
+          this.getActiveToolbarData(data),
+          this._activeToolbar,
+        )
+      : null;
     this.renderTree();
+  }
+
+  public setActiveToolbar(toolbarName: string): void {
+    this._activeToolbar = toolbarName;
+
+    if (this._state !== undefined) {
+      this.refresh(this._state);
+    }
+  }
+
+  private getActiveToolbarData(data: unknown): unknown {
+    if (!this._activeToolbar || !data || typeof data !== "object") {
+      return data;
+    }
+
+    const state = data as Record<string, unknown>;
+    const stateKey: Record<string, string> = {
+      Geometry: "geometry",
+      Grid: "grid",
+      "LB Solver": "solvers",
+    };
+    const key = stateKey[this._activeToolbar];
+
+    return key ? state[key] : {};
   }
 
   private renderTree(): void {

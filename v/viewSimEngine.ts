@@ -494,6 +494,7 @@ export class ViewSimEngine {
       this._canvas,
       this._overlay,
       this._bottomPanel,
+      (toolbarName) => this._explorerView.setActiveToolbar(toolbarName),
     );
 
     // register output as observer for model notifications
