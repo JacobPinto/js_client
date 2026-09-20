@@ -1,7 +1,7 @@
 import { icons } from "./assets/icons.js";
 import type { Observer } from "../m/modelObserver.js";
-import type { TreeNode } from "../explorer/explorer/TreeNode.js";
-import { jsonToTree } from "../explorer/explorer/jsonTreeBuilder.js";
+import type { TreeNode } from "../explorer/TreeNode.js";
+import { jsonToTree } from "../explorer/jsonTreeBuilder.js";
 
 /**
  * ExplorerView manages a collapsible tree view panel for displaying

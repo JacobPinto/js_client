@@ -3,7 +3,7 @@ import { SpeedUnit, AccelerationUnit } from "../m/quantities.js";
 
 import { ModelSimEngine } from "../m/modelSimEngine.js";
 import { CameraState } from "../v/canvas.js";
-import { readState } from "../explorer/explorer/inputReader.js";
+import { readState } from "../explorer/inputReader.js";
 
 /*
 interface for server requests.
