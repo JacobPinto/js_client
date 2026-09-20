@@ -526,6 +526,7 @@ export class ControllerSimEngine {
         body: {},
       });
 
+      await this.refreshState();
       this._model.setOutputMessage(`Solver ${lbId} launched`);
     } catch (err) {
       console.error(

@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';  
 import path from 'path';
 import {fileURLToPath} from 'url';
-import {existsSync, readdirSync, readFileSync} from 'fs';
+import {existsSync, readdirSync} from 'fs';
 
 import { ServerConfig } from './serverConfig.js';
 // import userRouter from './user/user.js'; // use the default export
@@ -43,41 +43,29 @@ app.use(express.json()); // for parsing application/json
 //================================
 
 // Serve static files from project root
-// finds solver dir, list subdirs, reads input.json, returns array of {id, data} objects
 app.use(express.static(staticRoot));
 
 app.get('/workdir/lbm', (req, res) => {
   const solverRoot = path.join(ServerConfig.workdir, 'Lbm');
 
   if (!existsSync(solverRoot)) {
-    res.json([]);
+    res.json({Lbm: {}});
     return;
   }
 
-  const entries: Array<{id: number; data: unknown}> = [];
+  const readDirectory = (directory: string): Record<string, unknown> => {
+    const tree: Record<string, unknown> = {};
 
-  for (const folder of readdirSync(solverRoot, {withFileTypes: true})) {
-    if (!folder.isDirectory() || !/^\d+$/.test(folder.name)) {
-      continue;
+    for (const entry of readdirSync(directory, {withFileTypes: true})) {
+      tree[entry.name] = entry.isDirectory()
+        ? readDirectory(path.join(directory, entry.name))
+        : "";
     }
 
-    const inputPath = path.join(solverRoot, folder.name, 'input.json');
-    if (!existsSync(inputPath)) {
-      continue;
-    }
+    return tree;
+  };
 
-    try {
-      const raw = readFileSync(inputPath, 'utf-8');
-      entries.push({
-        id: Number(folder.name),
-        data: JSON.parse(raw),
-      });
-    } catch (error) {
-      console.warn(`Failed to read LBM input for ${folder.name}:`, error);
-    }
-  }
-
-  res.json(entries);
+  res.json({Lbm: readDirectory(solverRoot)});
 });
 
 app.use('/workdir', express.static(ServerConfig.workdir));

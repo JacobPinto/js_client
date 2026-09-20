@@ -89,6 +89,7 @@ export class ExplorerView implements Observer {
       Geometry: "geometry",
       Grid: "grid",
       "LB Solver": "solvers",
+      Launch: "launch",
     };
     const key = stateKey[this._activeToolbar];
 
@@ -201,6 +202,10 @@ export class ExplorerView implements Observer {
   }
 
   private formatValue(value: unknown): string {
+    if (value === "") {
+      return "";
+    }
+
     if (value === null) {
       return "null";
     }
