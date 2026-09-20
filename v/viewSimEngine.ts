@@ -21,6 +21,7 @@ import { ControllerSimEngine } from "../c/controllerSimEngine.js";
 import { ExplorerView } from "./explorerView.js";
 
 export class ViewSimEngine {
+  private _controller: ControllerSimEngine;
   private _workbench: Workbench;
   private _buttons: InputElement[] = [];
   private _explorerView: ExplorerView;
@@ -32,6 +33,8 @@ export class ViewSimEngine {
   private _overlay: OverlayPanel | null = null;
 
   constructor(controller: ControllerSimEngine) {
+    this._controller = controller;
+
     // Create ButtonBuilder
     let buttonBuilder = new ButtonBuilder(controller);
 
@@ -435,6 +438,9 @@ export class ViewSimEngine {
      *
      */
     this._explorerView = new ExplorerView();
+    this._explorerView.setOnSelection((selection) => {
+      controller.onExplorerSelection(selection);
+    });
 
     // Subscribe the explorer to state changes. When the model
     // receives new JSON, it calls ExplorerView.update(), which rebuilds the tree.
@@ -497,10 +503,119 @@ export class ViewSimEngine {
       (toolbarName) => this._explorerView.setActiveToolbar(toolbarName),
     );
 
+    controller.setExplorerSelectionHandler(({ selection, data }) => {
+      this.showExplorerSelectionEditor(selection, data);
+    });
+
     // register output as observer for model notifications
     controller.model.outputMessage.register(this._output);
     controller.model.logMessage.register(this._log);
   } // end constructor
+
+  private showExplorerSelectionEditor(
+    selection: { type: "lb_solver" | "grid" | "geometry"; id: number },
+    data: unknown,
+  ): void {
+    if (!this._overlay) {
+      return;
+    }
+
+    const form = document.createElement("form");
+    form.className = "space-y-3 text-sm";
+
+    if (selection.type === "lb_solver") {
+      const solver = (data ?? {}) as Record<string, unknown>;
+      const initialConditions =
+        ((solver.initial_conditions as Record<string, unknown>) ??
+          (solver.initialConditions as Record<string, unknown>) ??
+          {}) as Record<string, unknown>;
+      const runData = ((solver.run as Record<string, unknown>) ?? {}) as Record<string, unknown>;
+
+      const buildField = (labelText: string, name: string, value: string) => {
+        const field = document.createElement("label");
+        field.className = "block";
+
+        const text = document.createElement("span");
+        text.className = "mb-1 block text-gray-600";
+        text.textContent = labelText;
+
+        const input = document.createElement("input");
+        input.name = name;
+        input.value = value;
+        input.className = "w-full border border-gray-300 rounded px-2 py-1";
+
+        field.append(text, input);
+        return field;
+      };
+
+      const fields = [
+        buildField("Equation", "eqn_str", typeof solver.eqn_str === "string" ? solver.eqn_str : ""),
+        buildField(
+          "Velocity",
+          "velocity",
+          typeof initialConditions.velocity === "number" ? String(initialConditions.velocity) : "",
+        ),
+        buildField(
+          "Viscosity",
+          "viscosity",
+          typeof initialConditions.viscosity === "number" ? String(initialConditions.viscosity) : "",
+        ),
+        buildField(
+          "Iteration count",
+          "iteration_count",
+          typeof runData.iteration_count === "number" || typeof runData.iterationCount === "number"
+            ? String(runData.iteration_count ?? runData.iterationCount)
+            : "",
+        ),
+      ];
+
+      fields.forEach((field) => form.appendChild(field));
+
+      const submitButton = document.createElement("button");
+      submitButton.type = "submit";
+      submitButton.className = "mt-2 bg-blue-600 text-white px-3 py-2 rounded";
+      submitButton.textContent = "Update solver";
+      form.appendChild(submitButton);
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const eqn_str = (form.querySelector("input[name='eqn_str']") as HTMLInputElement | null)?.value ?? "";
+        const velocity = Number((form.querySelector("input[name='velocity']") as HTMLInputElement | null)?.value ?? "");
+        const viscosity = Number((form.querySelector("input[name='viscosity']") as HTMLInputElement | null)?.value ?? "");
+        const iterationCount = Number((form.querySelector("input[name='iteration_count']") as HTMLInputElement | null)?.value ?? "");
+
+        const payload: Record<string, unknown> = {
+          eqn_str: eqn_str || undefined,
+          initial_conditions: {
+            velocity: Number.isFinite(velocity) ? velocity : undefined,
+            viscosity: Number.isFinite(viscosity) ? viscosity : undefined,
+          },
+          run: {
+            iteration_count: Number.isFinite(iterationCount) ? iterationCount : undefined,
+          },
+        };
+
+        await this._controller.submitExplorerEntityUpdate(selection, payload);
+        this._overlay?.hide();
+      });
+
+      this._overlay.show(`Edit LB Solver #${selection.id}`, form);
+      return;
+    }
+
+    const info = document.createElement("div");
+    info.className = "text-gray-700";
+    info.textContent = `Selection: ${selection.type} #${selection.id}`;
+    form.appendChild(info);
+
+    const hint = document.createElement("p");
+    hint.className = "text-xs text-gray-500";
+    hint.textContent = "This entity is selected; the update form can be extended for its fields.";
+    form.appendChild(hint);
+
+    this._overlay.show(`Edit ${selection.type} #${selection.id}`, form);
+  }
 
   render(): void {
     const root = document.getElementById("app");

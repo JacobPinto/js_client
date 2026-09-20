@@ -223,6 +223,27 @@ class LBSolver {
     this._run = new Run(iterationCount);
   }
 
+  update(data: {
+    eqn_str?: string;
+    initial_conditions?: { velocity?: number; viscosity?: number };
+    run?: { iteration_count?: number };
+  }) {
+    if (typeof data.eqn_str === "string") {
+      this.setEquation(data.eqn_str);
+    }
+
+    if (data.initial_conditions) {
+      const { velocity, viscosity } = data.initial_conditions;
+      if (typeof velocity === "number" && typeof viscosity === "number") {
+        this.setInitialConditions(velocity, viscosity);
+      }
+    }
+
+    if (data.run && typeof data.run.iteration_count === "number") {
+      this.setRun(data.run.iteration_count);
+    }
+  }
+
   addBoundaryCondition(bc: BoundaryConditionBase) {
     this._boundaryConditions.push(bc);
   }
@@ -420,6 +441,17 @@ router.post("/", (req, res) => {
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
+});
+
+// UPDATE SOLVER
+router.put("/:lbId", (req, res) => {
+  const solver = solverManager.getSolver(Number(req.params.lbId));
+  if (!solver) return res.status(404).json({ error: "Solver not found" });
+
+  const { eqn_str, initial_conditions, run } = req.body ?? {};
+  solver.update({ eqn_str, initial_conditions, run });
+
+  res.json({ success: true, solver: solver.toJSON() });
 });
 
 // SET EQUATION

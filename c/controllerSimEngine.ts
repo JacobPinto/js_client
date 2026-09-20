@@ -15,6 +15,18 @@ interface ServerRequestConfig {
   body?: any;
 }
 
+export type ExplorerEntityType = "lb_solver" | "grid" | "geometry";
+
+export interface ExplorerSelection {
+  type: ExplorerEntityType;
+  id: number;
+}
+
+export interface ExplorerSelectionPayload {
+  selection: ExplorerSelection;
+  data: unknown;
+}
+
 /*
 Generic server request function.
 Used to send HTTP requests (GET, POST, PUT, DELETE) to the backend server.
@@ -39,9 +51,14 @@ async function serverRequest(config: ServerRequestConfig) {
 
 export class ControllerSimEngine {
   private _model: ModelSimEngine;
+  private _explorerSelectionHandler?: (payload: ExplorerSelectionPayload) => void;
 
   constructor(model: ModelSimEngine) {
     this._model = model;
+  }
+
+  public setExplorerSelectionHandler(handler: (payload: ExplorerSelectionPayload) => void): void {
+    this._explorerSelectionHandler = handler;
   }
 
   // Getters
@@ -52,6 +69,56 @@ export class ControllerSimEngine {
   public async refreshState(): Promise<void> {
     const state = await readState();
     this._model.setState(state);
+  }
+
+  private resolveExplorerSelectionData(selection: ExplorerSelection): unknown {
+    const state = this._model.state.getData() as Record<string, unknown> | undefined;
+    if (!state) {
+      return undefined;
+    }
+
+    const candidates = {
+      lb_solver: Array.isArray(state.solvers) ? state.solvers : [],
+      grid: Array.isArray(state.grid) ? state.grid : [],
+      geometry: Array.isArray(state.geometry) ? state.geometry : [],
+    };
+
+    const collection = candidates[selection.type] as Array<Record<string, unknown>>;
+    return collection.find((item) => {
+      const idValue = item.id ?? item.lbId ?? item.gridId ?? item.geometryId;
+      return Number(idValue) === selection.id;
+    });
+  }
+
+  public onExplorerSelection(selection: ExplorerSelection): void {
+    const data = this.resolveExplorerSelectionData(selection);
+    if (this._explorerSelectionHandler) {
+      this._explorerSelectionHandler({ selection, data });
+    }
+  }
+
+  public async submitExplorerEntityUpdate(
+    selection: ExplorerSelection,
+    body: Record<string, unknown>,
+  ): Promise<void> {
+    const endpointMap: Record<ExplorerEntityType, string> = {
+      lb_solver: `/lb_solver/${selection.id}`,
+      grid: `/grid/${selection.id}`,
+      geometry: `/geometry/${selection.id}`,
+    };
+
+    const response = await serverRequest({
+      method: "PUT",
+      endpoint: endpointMap[selection.type],
+      body,
+    });
+
+    if (response?.success !== undefined && response.success === false) {
+      throw new Error(response.error || "Update failed");
+    }
+
+    await this.refreshState();
+    this._model.setOutputMessage(`${selection.type} ${selection.id} updated`);
   }
 
   /* public updateSoftwareVersion(version: number): void {

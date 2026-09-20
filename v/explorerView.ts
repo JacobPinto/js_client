@@ -3,6 +3,13 @@ import type { Observer } from "../m/modelObserver.js";
 import type { TreeNode } from "../explorer/TreeNode.js";
 import { jsonToTree } from "../explorer/jsonTreeBuilder.js";
 
+export type ExplorerSelectionType = "lb_solver" | "grid" | "geometry";
+
+export interface ExplorerSelection {
+  type: ExplorerSelectionType;
+  id: number;
+}
+
 /**
  * ExplorerView manages a collapsible tree view panel for displaying
  * hierarchical JSON data.
@@ -24,6 +31,7 @@ export class ExplorerView implements Observer {
   private _state: unknown;
   private _activeToolbar: string | null = null;
   private _collapsed = false;
+  private _selectionHandler: ((selection: ExplorerSelection) => void) | null = null;
 
   private readonly EXPANDED_WIDTH = "w-[260px]";
   private readonly COLLAPSED_WIDTH = "w-10";
@@ -79,6 +87,10 @@ export class ExplorerView implements Observer {
     }
   }
 
+  public setOnSelection(handler: (selection: ExplorerSelection) => void): void {
+    this._selectionHandler = handler;
+  }
+
   private getActiveToolbarData(data: unknown): unknown {
     if (!this._activeToolbar || !data || typeof data !== "object") {
       return data;
@@ -103,6 +115,53 @@ export class ExplorerView implements Observer {
       this._body.appendChild(
         this.renderNode(this._rootNode, 0),
       );
+    }
+  }
+
+  private getSelectionForNode(node: TreeNode): ExplorerSelection | null {
+    const typeMap: Record<string, ExplorerSelectionType> = {
+      Geometry: "geometry",
+      Grid: "grid",
+      "LB Solver": "lb_solver",
+    };
+
+    const type = this._activeToolbar ? typeMap[this._activeToolbar] : undefined;
+
+    if (!type) {
+      return null;
+    }
+
+    const rawId =
+      node.key && /^\d+$/.test(String(node.key))
+        ? Number(node.key)
+        : node.children?.reduce<number | null>((value, child) => {
+            if (value !== null) {
+              return value;
+            }
+
+            if (["id", "gridId", "lbId", "blockId"].includes(child.key)) {
+              const maybeNumber = Number(child.value);
+              return Number.isFinite(maybeNumber) ? maybeNumber : null;
+            }
+
+            return null;
+          }, null);
+
+    if (typeof rawId !== "number" || Number.isNaN(rawId)) {
+      return null;
+    }
+
+    return { type, id: rawId };
+  }
+
+  private emitSelection(node: TreeNode): void {
+    if (!this._selectionHandler) {
+      return;
+    }
+
+    const selection = this.getSelectionForNode(node);
+    if (selection) {
+      this._selectionHandler(selection);
     }
   }
 
@@ -164,7 +223,7 @@ export class ExplorerView implements Observer {
 
       row.addEventListener("click", (event) => {
         event.stopPropagation();
-
+        this.emitSelection(node);
         children.classList.toggle("hidden");
         arrow.classList.toggle("rotate-90");
       });
@@ -195,6 +254,11 @@ export class ExplorerView implements Observer {
       this.formatValue(node.value);
 
     row.appendChild(value);
+
+    row.addEventListener("click", (event) => {
+      event.stopPropagation();
+      this.emitSelection(node);
+    });
 
     container.appendChild(row);
 
