@@ -22,8 +22,26 @@ export interface ExplorerSelection {
   id: number;
 }
 
+export type ExplorerEditField =
+  | "eqn_str"
+  | "initial_conditions"
+  | "run"
+  | "boundary_condition";
+
+export interface ExplorerEditTarget {
+  entityType: ExplorerEntityType;
+  lbId: number;
+  field: ExplorerEditField;
+  bcId?: number;
+}
+
 export interface ExplorerSelectionPayload {
   selection: ExplorerSelection;
+  data: unknown;
+}
+
+export interface ExplorerEditPayload {
+  target: ExplorerEditTarget;
   data: unknown;
 }
 
@@ -52,6 +70,7 @@ async function serverRequest(config: ServerRequestConfig) {
 export class ControllerSimEngine {
   private _model: ModelSimEngine;
   private _explorerSelectionHandler?: (payload: ExplorerSelectionPayload) => void;
+  private _explorerEditHandler?: (payload: ExplorerEditPayload) => void;
 
   constructor(model: ModelSimEngine) {
     this._model = model;
@@ -59,6 +78,10 @@ export class ControllerSimEngine {
 
   public setExplorerSelectionHandler(handler: (payload: ExplorerSelectionPayload) => void): void {
     this._explorerSelectionHandler = handler;
+  }
+
+  public setExplorerEditHandler(handler: (payload: ExplorerEditPayload) => void): void {
+    this._explorerEditHandler = handler;
   }
 
   // Getters
@@ -92,8 +115,94 @@ export class ControllerSimEngine {
 
   public onExplorerSelection(selection: ExplorerSelection): void {
     const data = this.resolveExplorerSelectionData(selection);
+    if (selection.type === "lb_solver") {
+      this._model.setLbId(selection.id);
+    }
     if (this._explorerSelectionHandler) {
       this._explorerSelectionHandler({ selection, data });
+    }
+  }
+
+  // Explorer edits are field-scoped, so resolve the current value to prefill that editor.
+  private resolveExplorerEditData(target: ExplorerEditTarget): unknown {
+    const state = this._model.state.getData() as Record<string, unknown> | undefined;
+    if (!state || !Array.isArray(state.solvers)) {
+      return undefined;
+    }
+
+    const solver = state.solvers.find((item) => {
+      if (!item || typeof item !== "object") {
+        return false;
+      }
+
+      const candidate = item as Record<string, unknown>;
+      return Number(candidate.id ?? candidate.lbId) === target.lbId;
+    }) as Record<string, unknown> | undefined;
+
+    if (!solver) {
+      return undefined;
+    }
+
+    if (target.field === "eqn_str") {
+      return solver.eqn_str ?? "";
+    }
+
+    if (target.field === "initial_conditions") {
+      return (solver.initial_conditions as Record<string, unknown>) ?? {};
+    }
+
+    if (target.field === "run") {
+      return (solver.run as Record<string, unknown>) ?? {};
+    }
+
+    if (target.field === "boundary_condition") {
+      const bcList = Array.isArray(solver.boundary_conditions)
+        ? solver.boundary_conditions
+        : [];
+
+      return bcList.find((item) => {
+        if (!item || typeof item !== "object") {
+          return false;
+        }
+
+        const candidate = item as Record<string, unknown>;
+        return Number(candidate.id) === target.bcId;
+      }) ?? {};
+    }
+
+    return undefined;
+  }
+
+  private solverFieldExists(
+    lbId: number,
+    field: "eqn_str" | "initial_conditions" | "run",
+  ): boolean {
+    const state = this._model.state.getData() as Record<string, unknown> | undefined;
+    const solvers = Array.isArray(state?.solvers) ? state.solvers : [];
+    const solver = solvers.find((item) => {
+      if (!item || typeof item !== "object") {
+        return false;
+      }
+
+      const candidate = item as Record<string, unknown>;
+      return Number(candidate.id ?? candidate.lbId) === lbId;
+    }) as Record<string, unknown> | undefined;
+
+    // These sections use POST when first created and PUT for subsequent edits.
+    return solver?.[field] != null;
+  }
+
+  public onExplorerEdit(target: ExplorerEditTarget): void {
+    // Save handlers read entity IDs from the model, so select the edit target first.
+    this._model.setLbId(target.lbId);
+    if (typeof target.bcId === "number") {
+      this._model.setBcId(target.bcId);
+    }
+
+    const data = this.resolveExplorerEditData(target);
+
+    if (this._explorerEditHandler) {
+      this._explorerEditHandler({ target, data });
     }
   }
 
@@ -447,7 +556,7 @@ export class ControllerSimEngine {
       if (lbId == null) throw new Error("lbId missing");
 
       await serverRequest({
-        method: "POST",
+        method: this.solverFieldExists(lbId, "eqn_str") ? "PUT" : "POST",
         endpoint: `/lb_solver/${lbId}/eqn_str`,
         body: { eqn_str: this._model.eqn_str.getData() },
       });
@@ -470,7 +579,7 @@ export class ControllerSimEngine {
       if (lbId == null) throw new Error("lbId missing");
 
       await serverRequest({
-        method: "POST",
+        method: this.solverFieldExists(lbId, "initial_conditions") ? "PUT" : "POST",
         endpoint: `/lb_solver/${lbId}/initial_conditions`,
         body: {
           velocity: this._model.velocity.getData(),
@@ -489,32 +598,60 @@ export class ControllerSimEngine {
     }
   }
 
-  public async submitBoundaryConditions() {
+  public async submitBoundaryConditions(): Promise<number | undefined> {
     try {
       const bcId = this._model.bcId.getData();
       const lbId = this._model.lbId.getData();
 
       if (lbId == null) throw new Error("lbId missing");
 
-      await serverRequest({
-        method: "POST",
-        endpoint: `/lb_solver/${lbId}/boundary_condition`,
+      const state = this._model.state.getData() as Record<string, unknown> | undefined;
+      const solvers = Array.isArray(state?.solvers) ? state.solvers : [];
+      const solver = solvers.find((item) => {
+        if (!item || typeof item !== "object") return false;
+        return Number((item as Record<string, unknown>).id) === lbId;
+      }) as Record<string, unknown> | undefined;
+      const boundaryConditions = Array.isArray(solver?.boundary_conditions)
+        ? solver.boundary_conditions
+        : [];
+      // Only use the nested update route when this boundary condition exists in state.
+      const existingBoundaryCondition = typeof bcId === "number" && Number.isFinite(bcId) && boundaryConditions.some((item) => {
+        if (!item || typeof item !== "object") return false;
+        return Number((item as Record<string, unknown>).id) === bcId;
+      });
+
+      const response = await serverRequest({
+        method: existingBoundaryCondition ? "PUT" : "POST",
+        endpoint: existingBoundaryCondition
+          ? `/lb_solver/${lbId}/boundary_condition/${bcId}`
+          : `/lb_solver/${lbId}/boundary_condition`,
         body: {
-          id: this._model.bcId.getData(),
           type: this._model.bcType.getData(),
           data: this._model.bcData.getData(),
           norm: this._model.bcNorm.getData(),
         },
       });
 
+      if (typeof response?.bcId !== "number") {
+        throw new Error("Server did not return a boundary condition id");
+      }
+      // Preserve the server-assigned ID so later saves update this same condition.
+      this._model.setBcId(response.bcId);
+
       await this.refreshState();
-      this._model.setOutputMessage("Boundary condition added");
+      this._model.setOutputMessage(
+        existingBoundaryCondition
+          ? "Boundary condition updated"
+          : "Boundary condition added",
+      );
+      return response.bcId;
     } catch (err) {
       console.error(
         "[Controller] submitBoundaryConditions failed:",
         (err as Error).message,
       );
       this._model.setOutputMessage(`Error: ${(err as Error).message}`);
+      return undefined;
     }
   }
 
@@ -525,7 +662,7 @@ export class ControllerSimEngine {
       if (lbId == null) throw new Error("lbId missing");
 
       await serverRequest({
-        method: "POST",
+        method: this.solverFieldExists(lbId, "run") ? "PUT" : "POST",
         endpoint: `/lb_solver/${lbId}/run`,
         body: { iterationCount: this._model.run.getData() },
       });

@@ -5,9 +5,27 @@ import { jsonToTree } from "../explorer/jsonTreeBuilder.js";
 
 export type ExplorerSelectionType = "lb_solver" | "grid" | "geometry";
 
+export type ExplorerEditField =
+  | "eqn_str"
+  | "initial_conditions"
+  | "run"
+  | "boundary_condition";
+
 export interface ExplorerSelection {
   type: ExplorerSelectionType;
   id: number;
+}
+
+export interface ExplorerEditTarget {
+  entityType: ExplorerSelectionType;
+  lbId: number;
+  field: ExplorerEditField;
+  bcId?: number;
+}
+
+export interface ExplorerRenderContext {
+  lbId?: number;
+  path: string[];
 }
 
 /**
@@ -32,6 +50,7 @@ export class ExplorerView implements Observer {
   private _activeToolbar: string | null = null;
   private _collapsed = false;
   private _selectionHandler: ((selection: ExplorerSelection) => void) | null = null;
+  private _editHandler: ((target: ExplorerEditTarget) => void) | null = null;
 
   private readonly EXPANDED_WIDTH = "w-[260px]";
   private readonly COLLAPSED_WIDTH = "w-10";
@@ -91,6 +110,10 @@ export class ExplorerView implements Observer {
     this._selectionHandler = handler;
   }
 
+  public setOnEdit(handler: (target: ExplorerEditTarget) => void): void {
+    this._editHandler = handler;
+  }
+
   private getActiveToolbarData(data: unknown): unknown {
     if (!this._activeToolbar || !data || typeof data !== "object") {
       return data;
@@ -113,9 +136,56 @@ export class ExplorerView implements Observer {
 
     if (this._rootNode) {
       this._body.appendChild(
-        this.renderNode(this._rootNode, 0),
+        this.renderNode(this._rootNode, 0, { path: [] }),
       );
     }
+  }
+
+  private getEditTarget(
+    node: TreeNode,
+    context: ExplorerRenderContext,
+  ): ExplorerEditTarget | null {
+    const lbId = context.lbId;
+
+    if (node.key === "eqn_str" && lbId != null) {
+      return {
+        entityType: "lb_solver",
+        lbId,
+        field: "eqn_str",
+      };
+    }
+
+    if (node.key === "initial_conditions" && lbId != null) {
+      return {
+        entityType: "lb_solver",
+        lbId,
+        field: "initial_conditions",
+      };
+    }
+
+    if (node.key === "run" && lbId != null) {
+      return {
+        entityType: "lb_solver",
+        lbId,
+        field: "run",
+      };
+    }
+
+    if (
+      node.key &&
+      /^\d+$/.test(String(node.key)) &&
+      context.path[context.path.length - 1] === "boundary_conditions" &&
+      lbId != null
+    ) {
+      return {
+        entityType: "lb_solver",
+        lbId,
+        field: "boundary_condition",
+        bcId: Number(node.key),
+      };
+    }
+
+    return null;
   }
 
   private getSelectionForNode(node: TreeNode): ExplorerSelection | null {
@@ -168,8 +238,21 @@ export class ExplorerView implements Observer {
   private renderNode(
     node: TreeNode,
     depth: number,
+    context: ExplorerRenderContext = { path: [] },
   ): HTMLElement {
     const container = document.createElement("div");
+    const nextContext: ExplorerRenderContext = {
+      ...context,
+      path: [...context.path, node.key],
+    };
+
+    if (
+      node.key &&
+      /^\d+$/.test(String(node.key)) &&
+      context.path[context.path.length - 1] !== "boundary_conditions"
+    ) {
+      nextContext.lbId = Number(node.key);
+    }
 
     const row = document.createElement("div");
 
@@ -208,6 +291,22 @@ export class ExplorerView implements Observer {
 
       row.appendChild(label);
 
+      const editTarget = this.getEditTarget(node, context);
+      if (editTarget && this._editHandler) {
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className =
+          "ml-auto mr-1 p-1 text-gray-500 hover:text-blue-600 transition-colors";
+        editButton.title = `Edit ${node.key}`;
+        editButton.setAttribute("aria-label", `Edit ${node.key}`);
+        editButton.innerHTML = icons.edit();
+        editButton.addEventListener("click", (event) => {
+          event.stopPropagation();
+          this._editHandler?.(editTarget);
+        });
+        row.appendChild(editButton);
+      }
+
       const children = document.createElement("div");
 
       children.className = "hidden";
@@ -217,6 +316,7 @@ export class ExplorerView implements Observer {
           this.renderNode(
             child,
             depth + 1,
+            nextContext,
           ),
         );
       }
@@ -254,6 +354,22 @@ export class ExplorerView implements Observer {
       this.formatValue(node.value);
 
     row.appendChild(value);
+
+    const editTarget = this.getEditTarget(node, context);
+    if (editTarget && this._editHandler) {
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className =
+        "ml-auto mr-1 p-1 text-gray-500 hover:text-blue-600 transition-colors";
+      editButton.title = `Edit ${node.key}`;
+      editButton.setAttribute("aria-label", `Edit ${node.key}`);
+      editButton.innerHTML = icons.edit();
+      editButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this._editHandler?.(editTarget);
+      });
+      row.appendChild(editButton);
+    }
 
     row.addEventListener("click", (event) => {
       event.stopPropagation();

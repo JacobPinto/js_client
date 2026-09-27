@@ -31,6 +31,12 @@ export class ViewSimEngine {
   private _mouseHelp: MouseHelpPanel | null = null;
   private _bottomPanel: BottomPanel | null = null;
   private _overlay: OverlayPanel | null = null;
+  private _explorerEditForms: Partial<
+    Record<
+      "eqn_str" | "initial_conditions" | "run" | "boundary_condition",
+      TextEntryWithButton | TextEntryWithDropdownAndButton
+    >
+  >;
 
   constructor(controller: ControllerSimEngine) {
     this._controller = controller;
@@ -315,7 +321,7 @@ export class ViewSimEngine {
       .setSubmitLabel("Submit")
 
       .setQuestions({
-        bcId: "Boundary Condition ID",
+        bcId: "ID (auto-assigned for new)",
         type: "Type",
         norm: "Normal",
         data: "Data",
@@ -366,7 +372,9 @@ export class ViewSimEngine {
         }
 
         // Boundary condition id
-        if (bcId && !Number.isNaN(Number(bcId))) {
+        if (bcId.trim() === "") {
+          this._controller.onBcIdChange(Number.NaN);
+        } else if (!Number.isNaN(Number(bcId))) {
           this._controller.onBcIdChange(Number(bcId));
         }
 
@@ -386,8 +394,11 @@ export class ViewSimEngine {
         }
       })
 
-      .setOnClick(function (this: TextEntryWithDropdownAndButton) {
-        this._controller.submitBoundaryConditions();
+      .setOnClick(async function (this: TextEntryWithDropdownAndButton) {
+        const bcId = await this._controller.submitBoundaryConditions();
+        if (typeof bcId === "number") {
+          this.setFieldValues({ bcId: String(bcId) });
+        }
       })
 
       .build();
@@ -441,6 +452,9 @@ export class ViewSimEngine {
     this._explorerView.setOnSelection((selection) => {
       controller.onExplorerSelection(selection);
     });
+    this._explorerView.setOnEdit((target) => {
+      controller.onExplorerEdit(target);
+    });
 
     // Subscribe the explorer to state changes. When the model
     // receives new JSON, it calls ExplorerView.update(), which rebuilds the tree.
@@ -448,6 +462,13 @@ export class ViewSimEngine {
     void controller.refreshState().catch((error: unknown) => {
       console.error("Failed to load explorer data:", error);
     });
+    this._explorerEditForms = {
+      eqn_str: eqbutton1 as TextEntryWithButton,
+      initial_conditions: initialConditionsButton as TextEntryWithButton,
+      run: runButton as TextEntryWithButton,
+      boundary_condition: boundaryConditionButton as TextEntryWithDropdownAndButton,
+    };
+
     this._canvas.getElement().appendChild(
       this._explorerView.getElement(),
     );
@@ -504,7 +525,58 @@ export class ViewSimEngine {
     );
 
     controller.setExplorerSelectionHandler(({ selection, data }) => {
-      this.showExplorerSelectionEditor(selection, data);
+      if (selection.type !== "lb_solver") {
+        return;
+      }
+
+      const solver = (data ?? {}) as Record<string, unknown>;
+      const initialConditions =
+        (solver.initial_conditions as Record<string, unknown>) ?? {};
+      const run = (solver.run as Record<string, unknown>) ?? {};
+      const boundaryConditions = Array.isArray(solver.boundary_conditions)
+        ? solver.boundary_conditions
+        : [];
+      const firstBoundaryCondition =
+        (boundaryConditions[0] as Record<string, unknown> | undefined) ?? {};
+
+      initialConditionsButton.setFieldValues({
+        velocity:
+          typeof initialConditions.velocity === "number"
+            ? String(initialConditions.velocity)
+            : "",
+        viscosity:
+          typeof initialConditions.viscosity === "number"
+            ? String(initialConditions.viscosity)
+            : "",
+      });
+      eqbutton1.setFieldValues({
+        eqn_str: typeof solver.eqn_str === "string" ? solver.eqn_str : "",
+      });
+      runButton.setFieldValues({
+        run:
+          typeof run.iteration_count === "number"
+            ? String(run.iteration_count)
+            : "",
+      });
+      boundaryConditionButton.setFieldValues({
+        bcId:
+          typeof firstBoundaryCondition.id === "number"
+            ? String(firstBoundaryCondition.id)
+            : "",
+        type:
+          typeof firstBoundaryCondition.type === "string"
+            ? firstBoundaryCondition.type
+            : "",
+        norm: Array.isArray(firstBoundaryCondition.norm)
+          ? firstBoundaryCondition.norm.join(",")
+          : "",
+        data: Array.isArray(firstBoundaryCondition.data)
+          ? firstBoundaryCondition.data.join(",")
+          : "",
+      });
+    });
+    controller.setExplorerEditHandler(({ target, data }) => {
+      this.openExplorerEditForm(target, data);
     });
 
     // register output as observer for model notifications
@@ -512,109 +584,75 @@ export class ViewSimEngine {
     controller.model.logMessage.register(this._log);
   } // end constructor
 
-  private showExplorerSelectionEditor(
-    selection: { type: "lb_solver" | "grid" | "geometry"; id: number },
+  public openExplorerEditForm(
+    target: { field: string; bcId?: number; lbId: number },
     data: unknown,
   ): void {
-    if (!this._overlay) {
+    const form = this._explorerEditForms[
+      target.field as keyof typeof this._explorerEditForms
+    ] as TextEntryWithButton | TextEntryWithDropdownAndButton | undefined;
+    if (!form || !this._overlay) {
       return;
     }
 
-    const form = document.createElement("form");
-    form.className = "space-y-3 text-sm";
-
-    if (selection.type === "lb_solver") {
-      const solver = (data ?? {}) as Record<string, unknown>;
-      const initialConditions =
-        ((solver.initial_conditions as Record<string, unknown>) ??
-          (solver.initialConditions as Record<string, unknown>) ??
-          {}) as Record<string, unknown>;
-      const runData = ((solver.run as Record<string, unknown>) ?? {}) as Record<string, unknown>;
-
-      const buildField = (labelText: string, name: string, value: string) => {
-        const field = document.createElement("label");
-        field.className = "block";
-
-        const text = document.createElement("span");
-        text.className = "mb-1 block text-gray-600";
-        text.textContent = labelText;
-
-        const input = document.createElement("input");
-        input.name = name;
-        input.value = value;
-        input.className = "w-full border border-gray-300 rounded px-2 py-1";
-
-        field.append(text, input);
-        return field;
-      };
-
-      const fields = [
-        buildField("Equation", "eqn_str", typeof solver.eqn_str === "string" ? solver.eqn_str : ""),
-        buildField(
-          "Velocity",
-          "velocity",
-          typeof initialConditions.velocity === "number" ? String(initialConditions.velocity) : "",
-        ),
-        buildField(
-          "Viscosity",
-          "viscosity",
-          typeof initialConditions.viscosity === "number" ? String(initialConditions.viscosity) : "",
-        ),
-        buildField(
-          "Iteration count",
-          "iteration_count",
-          typeof runData.iteration_count === "number" || typeof runData.iterationCount === "number"
-            ? String(runData.iteration_count ?? runData.iterationCount)
-            : "",
-        ),
-      ];
-
-      fields.forEach((field) => form.appendChild(field));
-
-      const submitButton = document.createElement("button");
-      submitButton.type = "submit";
-      submitButton.className = "mt-2 bg-blue-600 text-white px-3 py-2 rounded";
-      submitButton.textContent = "Update solver";
-      form.appendChild(submitButton);
-
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-
-        const eqn_str = (form.querySelector("input[name='eqn_str']") as HTMLInputElement | null)?.value ?? "";
-        const velocity = Number((form.querySelector("input[name='velocity']") as HTMLInputElement | null)?.value ?? "");
-        const viscosity = Number((form.querySelector("input[name='viscosity']") as HTMLInputElement | null)?.value ?? "");
-        const iterationCount = Number((form.querySelector("input[name='iteration_count']") as HTMLInputElement | null)?.value ?? "");
-
-        const payload: Record<string, unknown> = {
-          eqn_str: eqn_str || undefined,
-          initial_conditions: {
-            velocity: Number.isFinite(velocity) ? velocity : undefined,
-            viscosity: Number.isFinite(viscosity) ? viscosity : undefined,
-          },
-          run: {
-            iteration_count: Number.isFinite(iterationCount) ? iterationCount : undefined,
-          },
-        };
-
-        await this._controller.submitExplorerEntityUpdate(selection, payload);
-        this._overlay?.hide();
+    if (target.field === "eqn_str") {
+      form.setFieldValues({
+        eqn_str: typeof data === "string" ? data : "",
       });
-
-      this._overlay.show(`Edit LB Solver #${selection.id}`, form);
+      this._overlay.show("Equation String", form.getView());
       return;
     }
 
-    const info = document.createElement("div");
-    info.className = "text-gray-700";
-    info.textContent = `Selection: ${selection.type} #${selection.id}`;
-    form.appendChild(info);
+    if (target.field === "initial_conditions") {
+      const initialConditions = (data as Record<string, unknown>) ?? {};
+      form.setFieldValues({
+        velocity:
+          typeof initialConditions.velocity === "number"
+            ? String(initialConditions.velocity)
+            : "",
+        viscosity:
+          typeof initialConditions.viscosity === "number"
+            ? String(initialConditions.viscosity)
+            : "",
+      });
+      this._overlay.show("Initial Conditions", form.getView());
+      return;
+    }
 
-    const hint = document.createElement("p");
-    hint.className = "text-xs text-gray-500";
-    hint.textContent = "This entity is selected; the update form can be extended for its fields.";
-    form.appendChild(hint);
+    if (target.field === "run") {
+      const run = (data as Record<string, unknown>) ?? {};
+      form.setFieldValues({
+        run:
+          typeof run.iteration_count === "number"
+            ? String(run.iteration_count)
+            : "",
+      });
+      this._overlay.show("Run Parameters", form.getView());
+      return;
+    }
 
-    this._overlay.show(`Edit ${selection.type} #${selection.id}`, form);
+    if (target.field === "boundary_condition") {
+      const boundaryCondition = (data as Record<string, unknown>) ?? {};
+      form.setFieldValues({
+        bcId:
+          typeof boundaryCondition.id === "number"
+            ? String(boundaryCondition.id)
+            : typeof target.bcId === "number"
+              ? String(target.bcId)
+              : "",
+        type:
+          typeof boundaryCondition.type === "string"
+            ? boundaryCondition.type
+            : "",
+        norm: Array.isArray(boundaryCondition.norm)
+          ? boundaryCondition.norm.join(",")
+          : "",
+        data: Array.isArray(boundaryCondition.data)
+          ? boundaryCondition.data.join(",")
+          : "",
+      });
+      this._overlay.show("Boundary Conditions", form.getView());
+    }
   }
 
   render(): void {

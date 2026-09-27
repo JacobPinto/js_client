@@ -101,6 +101,8 @@ export class InputElement {
     this._update?.(value);
   }
 
+  setFieldValues(_values: Record<string, string>): void {}
+
   getView(): HTMLElement {
     throw new Error("getView() must be implemented by subclass.");
   }
@@ -227,6 +229,19 @@ export class TextEntryWithButton extends InputElement {
     ) as HTMLInputElement;
     return input ? input.value : undefined;
   }
+
+  public setFieldValues(values: Record<string, string>): void {
+    this.getView();
+    Object.entries(values).forEach(([fieldName, value]) => {
+      const input = this._form.querySelector(
+        `input[name="${fieldName}"]`,
+      ) as HTMLInputElement | null;
+      if (input) {
+        input.value = value;
+      }
+    });
+    this._update?.();
+  }
 }
 
 // TextEntryWithDropdownAndButton
@@ -321,6 +336,19 @@ export class TextEntryWithDropdownAndButton extends InputElement {
 
   getDropdownValue(key: string): string {
     return this._selects[key]?.value ?? "";
+  }
+
+  public setFieldValues(values: Record<string, string>): void {
+    this.getView();
+    Object.entries(values).forEach(([key, value]) => {
+      if (this._inputs[key]) {
+        this._inputs[key].value = value;
+      }
+      if (this._selects[key]) {
+        this._selects[key].value = value;
+      }
+    });
+    this._update?.();
   }
 }
 
