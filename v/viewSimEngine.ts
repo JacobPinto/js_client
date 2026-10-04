@@ -4,8 +4,7 @@ import {
   TextEntryWithButton,
   TextEntryWithDropdownAndButton,
   FileEntry,
-  ActionButton,
-  Dropdown,
+    Dropdown,
 } from "./button.js";
 import { ButtonBuilder } from "./buttonBuilder.js";
 import { Toolbar } from "./toolbar.js";
@@ -19,10 +18,12 @@ import { MouseHelpPanel } from "./mouseHelpPanel.js";
 import { BottomPanel } from "./bottomPanel.js";
 import { ControllerSimEngine } from "../c/controllerSimEngine.js";
 import { ExplorerView } from "./explorerView.js";
+import { Simulation } from "./simulation.js";
 
 export class ViewSimEngine {
   private _controller: ControllerSimEngine;
   private _workbench: Workbench;
+  private _simulation: Simulation;
   private _buttons: InputElement[] = [];
   private _explorerView: ExplorerView;
   private _canvas: Canvas | null = null;
@@ -423,20 +424,6 @@ export class ViewSimEngine {
       })
       .build();
 
-      const launchButton = buttonBuilder
-      .setButtonType(ActionButton)
-      .setButtonName("Launch")
-      .setButtonDisplayName("Launch")
-      .setOnClick(async function (this: ActionButton) {
-        const lbId = this._controller.model.lbId.getData();
-        if (lbId == null || Number.isNaN(lbId)) {
-          console.error("Invalid lbId");
-          return;
-        }
-        await this._controller.onClickLaunch(lbId);
-      })
-      .build();
-
     // Create canvas and wire state changes to controller.
     // Canvas displays server-rendered output.jpeg and captures mouse interactions
     // Canvas is a fixed .
@@ -496,8 +483,6 @@ export class ViewSimEngine {
       solverButton,
     ]);
 
-    const launch = new Toolbar("Launch", [launchButton]);
-
     // Output panel
     this._output = new OutputPanel("Output");
 
@@ -517,12 +502,14 @@ export class ViewSimEngine {
     // Create workbench with canvas and overlay
     this._workbench = new Workbench(
       "mainWorkbench",
-      [geometry, grid, LBSolver, launch],
+      [geometry, grid, LBSolver],
       this._canvas,
       this._overlay,
       this._bottomPanel,
       (toolbarName) => this._explorerView.setActiveToolbar(toolbarName),
     );
+
+    this._simulation = new Simulation(controller, this._workbench);
 
     controller.setExplorerSelectionHandler(({ selection, data }) => {
       if (selection.type !== "lb_solver") {
@@ -679,19 +666,17 @@ export class ViewSimEngine {
     container.className =
       "flex h-screen w-full overflow-hidden";
 
-    const workbenchContainer =
-      this._workbench.getElement();
+    const simulationContainer =
+      this._simulation.getElement();
 
-    workbenchContainer.classList.add(
+    simulationContainer.classList.add(
       "flex-1",
       "min-w-0",
       "h-full",
       "overflow-hidden",
     );
 
-    container.appendChild(
-      workbenchContainer,
-    );
+    container.appendChild(simulationContainer);
 
     root.appendChild(container);
   }
