@@ -6,10 +6,16 @@ export class Simulation {
   private _createButton: HTMLButtonElement;
   private _workbench: Workbench;
   private _controller: ControllerSimEngine;
+  private _onLaunch: () => void;
 
-  constructor(controller: ControllerSimEngine, workbench: Workbench) {
+  constructor(
+    controller: ControllerSimEngine,
+    workbench: Workbench,
+    onLaunch: () => void,
+  ) {
     this._controller = controller;
     this._workbench = workbench;
+    this._onLaunch = onLaunch;
 
     this._container = document.createElement("div");
     this._container.className = "flex flex-col h-full w-full min-h-0";
@@ -59,6 +65,8 @@ export class Simulation {
   }
 
   private async onLaunchSimulation(): Promise<void> {
+    this._onLaunch();
+
     const lbId = this._controller.model.lbId.getData();
 
     if (lbId == null || Number.isNaN(lbId)) {

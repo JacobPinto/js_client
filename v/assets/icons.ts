@@ -29,6 +29,13 @@ export const icons = {
       cls
     ),
 
+  play: (cls = "") =>
+    svg(
+      '<polygon points="6 3 20 12 6 21 6 3"/>',
+      16,
+      cls
+    ),
+
   edit: (cls = "") =>
     svg(
       '<path d="M12 20h9"/>' +

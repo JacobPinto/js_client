@@ -51,6 +51,7 @@ export class ExplorerView implements Observer {
   private _collapsed = false;
   private _selectionHandler: ((selection: ExplorerSelection) => void) | null = null;
   private _editHandler: ((target: ExplorerEditTarget) => void) | null = null;
+  private _launchHandler: ((lbId: number) => void) | null = null;
 
   private readonly EXPANDED_WIDTH = "w-[260px]";
   private readonly COLLAPSED_WIDTH = "w-10";
@@ -92,7 +93,7 @@ export class ExplorerView implements Observer {
     this._rootNode = this._activeToolbar
       ? jsonToTree(
           this.getActiveToolbarData(data),
-          this._activeToolbar,
+          this._activeToolbar === "Launch" ? "Lbm" : this._activeToolbar,
         )
       : null;
     this.renderTree();
@@ -114,17 +115,28 @@ export class ExplorerView implements Observer {
     this._editHandler = handler;
   }
 
+  public setOnLaunch(handler: (lbId: number) => void): void {
+    this._launchHandler = handler;
+  }
+
   private getActiveToolbarData(data: unknown): unknown {
     if (!this._activeToolbar || !data || typeof data !== "object") {
       return data;
     }
 
     const state = data as Record<string, unknown>;
+    if (this._activeToolbar === "Launch") {
+      const launch = state.launch;
+      if (launch && typeof launch === "object" && "Lbm" in launch) {
+        return launch.Lbm;
+      }
+      return {};
+    }
+
     const stateKey: Record<string, string> = {
       Geometry: "geometry",
       Grid: "grid",
       "LB Solver": "solvers",
-      Launch: "launch",
     };
     const key = stateKey[this._activeToolbar];
 
@@ -291,6 +303,25 @@ export class ExplorerView implements Observer {
 
       row.appendChild(label);
 
+      if (
+        this._activeToolbar === "Launch" &&
+        depth === 1 &&
+        /^\d+$/.test(node.key)
+      ) {
+        const launchButton = document.createElement("button");
+        launchButton.type = "button";
+        launchButton.className =
+          "ml-auto mr-1 p-1 text-gray-500 hover:text-green-600 transition-colors";
+        launchButton.title = `Launch solver ${node.key}`;
+        launchButton.setAttribute("aria-label", `Launch solver ${node.key}`);
+        launchButton.innerHTML = icons.play();
+        launchButton.addEventListener("click", (event) => {
+          event.stopPropagation();
+          this._launchHandler?.(Number(node.key));
+        });
+        row.appendChild(launchButton);
+      }
+
       const editTarget = this.getEditTarget(node, context);
       if (editTarget && this._editHandler) {
         const editButton = document.createElement("button");
@@ -309,7 +340,11 @@ export class ExplorerView implements Observer {
 
       const children = document.createElement("div");
 
-      children.className = "hidden";
+      const isLaunchRoot = this._activeToolbar === "Launch" && depth === 0;
+      children.className = isLaunchRoot ? "" : "hidden";
+      if (isLaunchRoot) {
+        arrow.classList.add("rotate-90");
+      }
 
       for (const child of node.children ?? []) {
         children.appendChild(

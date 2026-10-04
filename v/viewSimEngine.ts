@@ -509,7 +509,12 @@ export class ViewSimEngine {
       (toolbarName) => this._explorerView.setActiveToolbar(toolbarName),
     );
 
-    this._simulation = new Simulation(controller, this._workbench);
+    this._simulation = new Simulation(controller, this._workbench, () => {
+      this._explorerView.setActiveToolbar("Launch");
+    });
+    this._explorerView.setOnLaunch((lbId) => {
+      void controller.onClickLaunch(lbId);
+    });
 
     controller.setExplorerSelectionHandler(({ selection, data }) => {
       if (selection.type !== "lb_solver") {
