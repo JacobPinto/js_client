@@ -39,7 +39,8 @@ export class Workbench {
     this._container = document.createElement("div");
 
     this._container.className =
-      "grid h-full w-full min-h-0 bg-[#eef2f7] grid-rows-[auto_auto_minmax(0,1fr)_auto]";
+      "grid h-full w-full min-h-0 bg-[#eef2f7]";
+    this._container.style.gridTemplateRows = "auto minmax(0, 1fr) auto";
 
     //
     // Toolbar selector
@@ -65,7 +66,7 @@ export class Workbench {
     this._workspace = document.createElement("div");
 
     this._workspace.className =
-      "relative min-h-[480px] overflow-hidden bg-[#e9edf6]";
+      "relative min-h-0 overflow-hidden bg-[#e9edf6]";
 
     const canvasWrapper = document.createElement("div");
     canvasWrapper.className =
@@ -157,8 +158,11 @@ export class Workbench {
   private updateToolbarVisibility(): void {
     if (this._toolbarExpanded) {
       this._toolbarContainer.classList.remove("hidden");
+      this._container.style.gridTemplateRows =
+        "auto auto minmax(0, 1fr) auto";
     } else {
       this._toolbarContainer.classList.add("hidden");
+      this._container.style.gridTemplateRows = "auto minmax(0, 1fr) auto";
     }
   }
 
