@@ -25,6 +25,7 @@ export class Workbench {
     overlay?: OverlayPanel,
     bottomPanel?: BottomPanel,
     onToolbarChange?: (toolbarName: string) => void,
+    onToolbarAdd?: (toolbarName: string) => void,
   ) {
     this._toolbars = toolbars;
 
@@ -88,13 +89,17 @@ export class Workbench {
     // Toolbar selector buttons
     //
 
-    this._toolbars.forEach((toolbar, index) => {
+    this._toolbars.forEach((toolbar) => {
+      const selectorGroup = document.createElement("div");
+      selectorGroup.className = "inline-flex items-stretch";
+
       const button = document.createElement("button");
 
       button.textContent = toolbar.getName();
 
       button.className =
         "px-6 py-3 border-b-2 border-transparent font-medium text-gray-700 hover:bg-gray-50";
+      button.dataset.toolbarSelector = "true";
 
       button.onclick = () => {
         if (this._activeToolbar === toolbar) {
@@ -108,11 +113,17 @@ export class Workbench {
 
           return;
         }
-        this._toolbarSelector.querySelectorAll("button").forEach((b) => {
-          b.classList.remove("border-blue-500", "text-blue-600", "bg-blue-50");
+        this._toolbarSelector
+          .querySelectorAll<HTMLButtonElement>("[data-toolbar-selector]")
+          .forEach((b) => {
+            b.classList.remove(
+              "border-blue-500",
+              "text-blue-600",
+              "bg-blue-50",
+            );
 
-          b.classList.add("border-transparent", "text-gray-700");
-        });
+            b.classList.add("border-transparent", "text-gray-700");
+          });
 
         button.classList.remove("border-transparent", "text-gray-700");
 
@@ -122,7 +133,20 @@ export class Workbench {
         onToolbarChange?.(toolbar.getName());
       };
 
-      this._toolbarSelector.appendChild(button);
+      const addButton = document.createElement("button");
+      addButton.type = "button";
+      addButton.textContent = "+";
+      addButton.title = `Add ${toolbar.getName()}`;
+      addButton.setAttribute("aria-label", `Add ${toolbar.getName()}`);
+      addButton.className =
+        "px-3 py-3 border-b-2 border-transparent text-gray-600 hover:bg-gray-50 hover:text-blue-600";
+      addButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        onToolbarAdd?.(toolbar.getName());
+      });
+
+      selectorGroup.append(button, addButton);
+      this._toolbarSelector.appendChild(selectorGroup);
     });
 
     //

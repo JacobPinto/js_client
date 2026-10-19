@@ -518,6 +518,17 @@ export class FileEntry extends InputElement {
   public getFile(key: string): File | undefined {
     return this._inputs[key]?.files?.[0];
   }
+
+  public openFilePicker(): void {
+    this.getView();
+
+    const fileInput = this._inputs.file;
+    if (!fileInput) {
+      throw new Error("File input is not available");
+    }
+
+    fileInput.click();
+  }
 }
 
 // Dropdown

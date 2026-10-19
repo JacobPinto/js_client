@@ -387,17 +387,23 @@ export class ControllerSimEngine {
       });
 
       if (!response.ok) {
-        throw new Error("Upload failed");
+        const error = (await response.json()) as { error?: string };
+        throw new Error(error.error ?? `Upload failed: ${response.status}`);
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as { geometryId: number };
+      if (typeof data.geometryId !== "number") {
+        throw new Error("Upload response did not include a geometry ID");
+      }
 
       console.log("[Controller] File uploaded:", data);
       await this.refreshState();
-      this.model.setOutputMessage("File uploaded successfully");
+      this.model.setOutputMessage(`Geometry ${data.geometryId} created`);
     } catch (err) {
       console.error("[Controller] Upload error:", (err as Error).message);
-      this.model.setOutputMessage("File upload failed");
+      this.model.setOutputMessage(
+        `Geometry creation failed: ${(err as Error).message}`,
+      );
     }
   }
 
@@ -495,13 +501,18 @@ export class ControllerSimEngine {
     try {
       const blockId = this._model.blockId.getData();
 
-      const gridResult = await serverRequest({
-        method: "POST",
-        endpoint: simulationEndpoint("grid"),
-        body: {},
-      });
-
-      const gridId = gridResult.gridId;
+      let gridId = this._model.gridId.getData();
+      if (gridId == null || Number.isNaN(gridId)) {
+        const gridResult = await serverRequest({
+          method: "POST",
+          endpoint: simulationEndpoint("grid"),
+          body: {},
+        });
+        gridId = gridResult.gridId;
+      }
+      if (gridId == null || Number.isNaN(gridId)) {
+        throw new Error("Grid creation response did not include a grid ID");
+      }
       this._model.setGridId(gridId);
 
       const result = await serverRequest({
@@ -526,8 +537,33 @@ export class ControllerSimEngine {
     }
   }
 
+  public async createGrid(): Promise<number | undefined> {
+    try {
+      const result = await serverRequest({
+        method: "POST",
+        endpoint: simulationEndpoint("grid"),
+        body: {},
+      });
+
+      if (typeof result.gridId !== "number") {
+        throw new Error("Grid creation response did not include a grid ID");
+      }
+
+      this._model.setGridId(result.gridId);
+      await this.refreshState();
+      this._model.setOutputMessage(`Grid ${result.gridId} created`);
+      return result.gridId;
+    } catch (err) {
+      console.error("[Controller] createGrid failed:", (err as Error).message);
+      this._model.setOutputMessage(
+        `Grid creation failed: ${(err as Error).message}`,
+      );
+      return undefined;
+    }
+  }
+
   // CREATE SOLVER
-  public async createSolver() {
+  public async createSolver(): Promise<number | undefined> {
     try {
       const lbresult = await serverRequest({
         method: "POST",
@@ -540,12 +576,14 @@ export class ControllerSimEngine {
 
       await this.refreshState();
       this._model.setOutputMessage(`Solver ${lbId} created`);
+      return lbId;
     } catch (err) {
       console.error(
         "[Controller] createSolver failed:",
         (err as Error).message,
       );
       this._model.setOutputMessage(`Create failed: ${(err as Error).message}`);
+      return undefined;
     }
   }
 

@@ -182,7 +182,7 @@ export class ViewSimEngine {
           console.warn("No file selected.");
         }
       })
-      .build();
+      .build() as FileEntry;
 
     const gridButton = buttonBuilder
       .setButtonType(TextEntryWithButton)
@@ -190,7 +190,6 @@ export class ViewSimEngine {
       .setButtonDisplayName("Create Grid")
       .setSubmitLabel("Create")
       .setQuestions({
-        gridId: "Grid ID",
         blockId: "Block ID",
         nbx: "Nb Points X",
         nby: "Nb Points Y",
@@ -201,7 +200,6 @@ export class ViewSimEngine {
       })
 
       .setUpdate(function (this: TextEntryWithButton) {
-        const gridId = Number(this.getFieldValue("gridId"));
         const blockId = Number(this.getFieldValue("blockId"));
 
         const nbx = Number(this.getFieldValue("nbx"));
@@ -212,10 +210,6 @@ export class ViewSimEngine {
 
         const x2 = Number(this.getFieldValue("endx2"));
         const y2 = Number(this.getFieldValue("endy2"));
-
-        if (!Number.isNaN(gridId)) {
-          this._controller.onGridIdChange(gridId);
-        }
 
         if (!Number.isNaN(blockId)) {
           this._controller.onBlockIdChange(blockId);
@@ -239,33 +233,6 @@ export class ViewSimEngine {
         this._controller.submitGrid();
       })
 
-      .build();
-
-    const solverButton = buttonBuilder
-      .setButtonType(TextEntryWithButton)
-      .setButtonName("CreateSolver")
-      .setButtonDisplayName("Create Solver")
-      .setSubmitLabel("Create")
-      .setQuestions({
-        lbId: "LB Solver ID",
-      })
-      .setUpdate(function (this: TextEntryWithButton) {
-        const lbId = Number(this.getFieldValue("lbId"));
-        if (!Number.isNaN(lbId)) {
-          this._controller.onLbIdChange(lbId);
-        }
-      })
-      .setOnClick(function (this: TextEntryWithButton, e: Event) {
-        e.preventDefault();
-        const lbId = Number(this.getFieldValue("lbId"));
-
-        if (Number.isNaN(lbId)) {
-          console.error("Invalid lbId");
-          return;
-        }
-        this._controller.onLbIdChange(lbId);
-        this._controller.createSolver();
-      })
       .build();
 
     const initialConditionsButton = buttonBuilder
@@ -480,7 +447,6 @@ export class ViewSimEngine {
       boundaryConditionButton,
       eqbutton1,
       runButton,
-      solverButton,
     ]);
 
     // Output panel
@@ -507,6 +473,16 @@ export class ViewSimEngine {
       this._overlay,
       this._bottomPanel,
       (toolbarName) => this._explorerView.setActiveToolbar(toolbarName),
+      (toolbarName) => {
+        if (toolbarName === "Geometry") {
+          this._overlay?.show("Load File", loadfilebutton.getView());
+          loadfilebutton.openFilePicker();
+        } else if (toolbarName === "Grid") {
+          void controller.createGrid();
+        } else if (toolbarName === "LB Solver") {
+          void controller.createSolver();
+        }
+      },
     );
 
     this._simulation = new Simulation(controller, this._workbench, () => {
