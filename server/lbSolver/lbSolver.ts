@@ -399,7 +399,9 @@ router.post("/", (req, res) => {
 // SET EQUATION
 router.post("/:lbId/eqn_str", (req, res) => {
   const solver = req.simulation.lbSolverManager.getSolver(Number(req.params.lbId));
-  if (!solver) return res.status(404).json({ error: "Solver not found" });
+  if (!solver) {
+    return res.status(404).json({error: "Solver not found"});
+  }
 
   solver.setEquation(req.body.eqn_str);
   solver.write();
@@ -410,7 +412,9 @@ router.post("/:lbId/eqn_str", (req, res) => {
 // INITIAL CONDITIONS
 router.post("/:lbId/initial_conditions", (req, res) => {
   const solver = req.simulation.lbSolverManager.getSolver(Number(req.params.lbId));
-  if (!solver) return res.status(404).json({ error: "Solver not found" });
+  if (!solver) {
+    return res.status(404).json({error: "Solver not found"});
+  }
 
   const { velocity, viscosity } = req.body;
   solver.setInitialConditions(velocity, viscosity);
@@ -421,14 +425,10 @@ router.post("/:lbId/initial_conditions", (req, res) => {
 
 // ADD BC
 router.post("/:lbId/boundary_condition", (req, res) => {
-  const solver = req.simulation.lbSolverManager.getSolver(
-    Number(req.params.lbId)
-  );
+  const solver = req.simulation.lbSolverManager.getSolver(Number(req.params.lbId));
 
   if (!solver) {
-    return res.status(404).json({
-      error: "Solver not found",
-    });
+    return res.status(404).json({error: "Solver not found"});
   }
 
   const { type } = req.body;

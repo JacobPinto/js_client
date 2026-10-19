@@ -3,20 +3,21 @@ import type { Request, Response, NextFunction } from "express";
 import { GeometryManager } from "../geometry/geometry.js";
 import { GridManager } from "../grid/grid.js";
 import { LBSolverManager } from "../lbSolver/lbSolver.js";
+import { idCounter } from "../idCounter.js";
 
 const router = express.Router();
 
 export class Simulation
 {
   private _id: number;
-  private _name: string;
-  private _description: string;
+  private _name?: string;
+  private _description?: string;
 
   private _geometryManager: GeometryManager;
   private _gridManager: GridManager;
   private _lbSolverManager: LBSolverManager;
 
-  constructor(id: number, name: string, description: string) {
+  constructor(id: number, name?: string, description?: string) {
     this._id = id;
     this._name = name;
     this._description = description;
@@ -43,7 +44,7 @@ class SimulationManager
 {
   private _simulations: Simulation[] = [];
 
-  createSimulation(id: number, name: string, description: string): Simulation {
+  createSimulation(id: number, name?: string, description?: string): Simulation {
     const simulation = new Simulation(id, name, description);
     this._simulations.push(simulation);
     return simulation;
@@ -52,11 +53,22 @@ class SimulationManager
   getSimulation(id: number): Simulation | undefined {
     return this._simulations.find(sim => sim.id === id);
   }
+
+  deleteSimulation(id: number): boolean {
+    const index = this._simulations.findIndex(sim => sim.id === id);
+    if (index === -1) return false;
+    this._simulations.splice(index, 1);
+    return true;
+  }
 }
 
 export const simulationManager = new SimulationManager();
 
-// resolves :simId from the URL into req.simulation for any router mounted beneath it
+/**
+ * resolves Simulation from the request id from the URL
+ * Attaches the resolved Simulation object to req.simulation for downstream handlers
+ * which are typically other router handlers mounted beneath this middleware.
+ */
 export function resolveSimulation(req: Request, res: Response, next: NextFunction) {
   const simulation = simulationManager.getSimulation(Number(req.params.simId));
   if (!simulation) {
@@ -66,15 +78,23 @@ export function resolveSimulation(req: Request, res: Response, next: NextFunctio
   next();
 }
 
+
 /* =========================
    ROUTES
 ========================= */
 
-// Create Simulation
+/** 
+ * Create Simulation:
+ * Example curl cmd: 
+ * curl -X POST http://localhost:4000/simulation -H "Content-Type: application/json" -d '{"name": "Test Simulation", "description": "This is a test simulation"}'
+ */
+
+
 router.post("/", (req, res) => {
-  const { id, name, description } = req.body;
+  const id = idCounter.next("simulation");
+  const { name, description } = req.body;
   const simulation = simulationManager.createSimulation(id, name, description);
-  res.status(201).json(simulation);
+  res.status(201).json( {success: true, message: "Simulation created successfully", id: id} );
 });
 
 // Select Simulation
@@ -86,6 +106,17 @@ router.get("/:id", (req, res) => {
   } else {
     res.status(404).json({ message: "Simulation not found" });
   }
+});
+
+// Delete Simulation
+router.delete("/:id", (req, res) => {
+  const { id } = req.params;
+  const simulation = simulationManager.getSimulation(Number(id));
+  if (!simulation) {
+    return res.status(404).json({ message: "Simulation not found" });
+  }
+  simulationManager.deleteSimulation(Number(id));
+  res.status(200).json({ message: "Simulation deleted successfully" });
 });
 
 export default router;

@@ -76,7 +76,13 @@ app.use(express.static(path.join(__dirname, '..')));
 app.use("/project", projectRouter);
 app.use("/simulation", simulationRouter);
 
-// scoped to a single simulation's managers via resolveSimulation
+/**
+ * Request-Scoped Context Pattern:
+ * These routes are scoped to a single simulation's managers via resolveSimulation middleware.
+ * The request will contain the desired simulations id. Using this information, the 
+ * correct simulation object is resolved and henceforth the context is changed to make use
+ * of that simulation object for all subsequent route handlers.
+ */
 app.use("/simulation/:simId/geometry", resolveSimulation, geometryRouter);
 app.use("/simulation/:simId/grid", resolveSimulation, gridRouter);
 app.use("/simulation/:simId/lb_solver", resolveSimulation, LBSolverRouter);
