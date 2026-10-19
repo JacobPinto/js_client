@@ -1,9 +1,12 @@
 import express from "express";
+import path from "path";
+import fs, { existsSync, mkdirSync } from "fs";
 import type { Request, Response, NextFunction } from "express";
 import { GeometryManager } from "../geometry/geometry.js";
 import { GridManager } from "../grid/grid.js";
 import { LBSolverManager } from "../lbSolver/lbSolver.js";
 import { idCounter } from "../idCounter.js";
+import { ServerConfig } from "../serverConfig.js";
 
 const router = express.Router();
 
@@ -12,19 +15,21 @@ export class Simulation
   private _id: number;
   private _name?: string;
   private _description?: string;
+  private _privateFolder: string;
 
   private _geometryManager: GeometryManager;
   private _gridManager: GridManager;
   private _lbSolverManager: LBSolverManager;
 
-  constructor(id: number, name?: string, description?: string) {
+  constructor(id: number, privateFolder: string, name?: string, description?: string) {
     this._id = id;
+    this._privateFolder = privateFolder;
     this._name = name;
     this._description = description;
 
     this._geometryManager = new GeometryManager();
     this._gridManager = new GridManager();
-    this._lbSolverManager = new LBSolverManager();
+    this._lbSolverManager = new LBSolverManager(privateFolder);
 
     // seed each manager from the shared on-disk state, same as the old module singletons did
     this._geometryManager.loadFromFile();
@@ -33,6 +38,7 @@ export class Simulation
   }
 
   get id() { return this._id; }
+  get privateFolder() { return this._privateFolder; }
   get name() { return this._name; }
   get description() { return this._description; }
   get geometryManager() { return this._geometryManager; }
@@ -43,9 +49,19 @@ export class Simulation
 class SimulationManager
 {
   private _simulations: Simulation[] = [];
+  private _privateFolder: string = "Simulation";
 
   createSimulation(id: number, name?: string, description?: string): Simulation {
-    const simulation = new Simulation(id, name, description);
+
+    const privateFolder = path.join(ServerConfig.workdir, this._privateFolder, id.toString());
+    
+    if (!existsSync(privateFolder)) {
+      mkdirSync(privateFolder, { recursive: true });
+    }
+
+    console.log(`Created simulation ${id} and its folder at ${privateFolder}`);
+
+    const simulation = new Simulation(id, privateFolder, name, description);
     this._simulations.push(simulation);
     return simulation;
   }

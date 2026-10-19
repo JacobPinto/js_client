@@ -6,7 +6,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { idCounter } from "../idCounter.js";
 import { toVector } from "../utils.js";
-import { ServerConfig } from "../serverConfig.js";
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SIMULATION_PATH = path.join(__dirname, "../../simulation.json");
@@ -260,6 +260,7 @@ class LBSolver {
 
 export class LBSolverManager {
   private _binaryName: string = "Talos";
+  private _parentFolder: string;
   private _privateSolverFolder: string = "Lbm";
   // TBD: This is unfortunately duplicated between here and the LBSolver class
   private _binaryInputFile: string = "input.json";
@@ -267,13 +268,17 @@ export class LBSolverManager {
   private _binaryArgs: string[] = [];
   private solvers: Map<number, LBSolver> = new Map();
 
+  constructor(parentFolder : string) {
+    this._parentFolder = parentFolder;
+  }
+
   createSolver(id: number) {
     if (this.solvers.has(id)) {
       throw new Error("Solver already exists");
     }
 
     // Create a unique folder for each solver based on its ID
-    const privateSolverFolder = path.join(ServerConfig.workdir, this._privateSolverFolder, id.toString());
+    const privateSolverFolder = path.join(this._parentFolder, this._privateSolverFolder, id.toString());
 
     const solver = new LBSolver(id, privateSolverFolder);
     this.solvers.set(id, solver);
@@ -293,7 +298,7 @@ export class LBSolverManager {
     this._binaryArgs.push("solver");
     this._binaryArgs.push("lbm");
 
-    const privateSolverFolder = path.join(ServerConfig.workdir, this._privateSolverFolder, id.toString());
+    const privateSolverFolder = path.join(this._parentFolder, this._privateSolverFolder, id.toString());
 
     // Setup input file path
     this._binaryArgs.push("-if", path.join(privateSolverFolder, this._binaryInputFile));
@@ -321,7 +326,7 @@ export class LBSolverManager {
 
   loadFromFile() {
     try {
-      const simulationPath = path.join(__dirname, "../../input.json");
+      const simulationPath = path.join(this._parentFolder, this._binaryInputFile);
 
       if (fs.existsSync(simulationPath)) {
         const data = JSON.parse(fs.readFileSync(simulationPath, "utf-8"));
@@ -332,7 +337,7 @@ export class LBSolverManager {
           const loadedBcIds: number[] = [];
 
           data.lb_solver.forEach((solverData: any) => {
-            const solver = new LBSolver(solverData.id, simulationPath);
+            const solver = new LBSolver(solverData.id, this._parentFolder);
             loadedSolverIds.push(solverData.id);
 
             if (solverData.eqn_str) solver.setEquation(solverData.eqn_str);
@@ -377,8 +382,11 @@ export class LBSolverManager {
 
 //routes
 
-// CREATE SOLVER
-// curl -X POST http://localhost:4000/lb_solver
+/**
+ * Create a solver:
+ * Example curl request:
+ * curl -X POST http://localhost:4000/simulation/1/lb_solver
+ */
 router.post("/", (req, res) => {
   try {
     const lbId = idCounter.next("lb_solver");
