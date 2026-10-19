@@ -120,7 +120,7 @@ class Cartesion_Grid {
 /* =========================
    GRID MANAGER (OWNER)
 ========================= */
-class GridManager {
+export class GridManager {
   private _grids: Map<number, Cartesion_Grid> = new Map();
 
   createGrid(gridId: number) {
@@ -180,12 +180,6 @@ class GridManager {
   }
 }
 
-const gridManager = new GridManager();
-
-// all objects live in manager maps in memory, loadedIds are computed from memory objects.
-gridManager.loadFromFile();
-
-
 /* =========================
    ROUTES
 ========================= */
@@ -194,8 +188,8 @@ gridManager.loadFromFile();
 router.post("/", (req, res) => {
   try {
     const gridId = idCounter.next("grid");
-    gridManager.createGrid(gridId);
-    const grid = gridManager.getGrid(gridId);
+    req.simulation.gridManager.createGrid(gridId);
+    const grid = req.simulation.gridManager.getGrid(gridId);
     if (!grid) {
       throw new Error("Failed to create grid");
     }
@@ -214,7 +208,7 @@ router.post("/:gridId/block", (req, res) => {
     const blockId = idCounter.next("block");
     const {nb_points, start_coords, end_coords } = req.body;
 
-    const grid = gridManager.getGrid(Number(gridId));
+    const grid = req.simulation.gridManager.getGrid(Number(gridId));
     if (!grid) return res.status(404).json({ error: "Grid not found" });
 
     const block = new Block(blockId, nb_points, start_coords, end_coords);
@@ -229,7 +223,7 @@ router.post("/:gridId/block", (req, res) => {
 
 // DELETE BLOCK
 router.delete("/:gridId/block/:blockId", (req, res) => {
-  const grid = gridManager.getGrid(Number(req.params.gridId));
+  const grid = req.simulation.gridManager.getGrid(Number(req.params.gridId));
   if (!grid) return res.status(404).json({ error: "Grid not found" });
 
   const removed = grid.removeBlock(Number(req.params.blockId));
@@ -242,7 +236,7 @@ router.delete("/:gridId/block/:blockId", (req, res) => {
 // DELETE GRID
 router.delete("/:gridId", (req, res) => {
   const { gridId } = req.params;
-  const deleted = gridManager.deleteGrid(Number(req.params.gridId));
+  const deleted = req.simulation.gridManager.deleteGrid(Number(req.params.gridId));
   if (!deleted) return res.status(404).json({ error: "Grid not found" });
 
   const simulationPath = path.join(__dirname, "../../simulation.json");

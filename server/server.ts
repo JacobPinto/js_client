@@ -13,6 +13,7 @@ import projectRouter from './project.js';
 import gridRouter from './grid/grid.js';
 import cameraRouter from './camera/camera.js';
 import LBSolverRouter from './lbSolver/lbSolver.js';
+import simulationRouter, { resolveSimulation } from './simulation/simulation.js';
 //import { startGrpcServer } from './grpc/grpcServer.js';
 //import { startGrpcServerCamera } from './grpc/grpcServerCamera.js';
 
@@ -73,9 +74,12 @@ app.use(express.static(path.join(__dirname, '..')));
 
 // Service specific routers
 app.use("/project", projectRouter);
-app.use("/geometry", geometryRouter);
-app.use("/grid", gridRouter);
-app.use("/lb_solver", LBSolverRouter);
+app.use("/simulation", simulationRouter);
+
+// scoped to a single simulation's managers via resolveSimulation
+app.use("/simulation/:simId/geometry", resolveSimulation, geometryRouter);
+app.use("/simulation/:simId/grid", resolveSimulation, gridRouter);
+app.use("/simulation/:simId/lb_solver", resolveSimulation, LBSolverRouter);
 app.use("/camera", cameraRouter);
 
 // ============ Camera Rendering Pipeline Endpoints ============

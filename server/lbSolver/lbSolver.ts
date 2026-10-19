@@ -258,7 +258,7 @@ class LBSolver {
   }
 }
 
-class LBSolverManager {
+export class LBSolverManager {
   private _binaryName: string = "Talos";
   private _privateSolverFolder: string = "Lbm";
   // TBD: This is unfortunately duplicated between here and the LBSolver class
@@ -375,9 +375,6 @@ class LBSolverManager {
   }
 }
 
-const solverManager = new LBSolverManager();
-solverManager.loadFromFile();
-
 //routes
 
 // CREATE SOLVER
@@ -385,8 +382,8 @@ solverManager.loadFromFile();
 router.post("/", (req, res) => {
   try {
     const lbId = idCounter.next("lb_solver");
-    solverManager.createSolver(lbId);
-    const solver = solverManager.getSolver(lbId);
+    req.simulation.lbSolverManager.createSolver(lbId);
+    const solver = req.simulation.lbSolverManager.getSolver(lbId);
 
     if (!solver) {
       throw new Error("Failed to create solver");
@@ -401,7 +398,7 @@ router.post("/", (req, res) => {
 
 // SET EQUATION
 router.post("/:lbId/eqn_str", (req, res) => {
-  const solver = solverManager.getSolver(Number(req.params.lbId));
+  const solver = req.simulation.lbSolverManager.getSolver(Number(req.params.lbId));
   if (!solver) return res.status(404).json({ error: "Solver not found" });
 
   solver.setEquation(req.body.eqn_str);
@@ -412,7 +409,7 @@ router.post("/:lbId/eqn_str", (req, res) => {
 
 // INITIAL CONDITIONS
 router.post("/:lbId/initial_conditions", (req, res) => {
-  const solver = solverManager.getSolver(Number(req.params.lbId));
+  const solver = req.simulation.lbSolverManager.getSolver(Number(req.params.lbId));
   if (!solver) return res.status(404).json({ error: "Solver not found" });
 
   const { velocity, viscosity } = req.body;
@@ -424,7 +421,7 @@ router.post("/:lbId/initial_conditions", (req, res) => {
 
 // ADD BC
 router.post("/:lbId/boundary_condition", (req, res) => {
-  const solver = solverManager.getSolver(
+  const solver = req.simulation.lbSolverManager.getSolver(
     Number(req.params.lbId)
   );
 
@@ -468,7 +465,7 @@ router.post("/:lbId/boundary_condition", (req, res) => {
 
 // RUN
 router.post("/:lbId/run", (req, res) => {
-  const solver = solverManager.getSolver(
+  const solver = req.simulation.lbSolverManager.getSolver(
     Number(req.params.lbId)
   );
 
@@ -489,7 +486,7 @@ router.post("/:lbId/run", (req, res) => {
 
 
 router.post("/:lbId/launch", (req, res) => {
-  const solver = solverManager.getSolver(
+  const solver = req.simulation.lbSolverManager.getSolver(
     Number(req.params.lbId)
   );
 
@@ -500,7 +497,7 @@ router.post("/:lbId/launch", (req, res) => {
   }
 
   // Implement the launch logic here
-  solverManager.launchSolver(Number(req.params.lbId));  
+  req.simulation.lbSolverManager.launchSolver(Number(req.params.lbId));
 
   res.json({ success: true });
 });
@@ -508,7 +505,7 @@ router.post("/:lbId/launch", (req, res) => {
 // DELETE SOLVER
 router.delete("/:lbId", (req, res) => {
   const { lbId } = req.params;
-  const deleted = solverManager.deleteSolver(Number(req.params.lbId));
+  const deleted = req.simulation.lbSolverManager.deleteSolver(Number(req.params.lbId));
   if (!deleted) return res.status(404).json({ error: "Solver not found" });
 
   res.json({ success: true });

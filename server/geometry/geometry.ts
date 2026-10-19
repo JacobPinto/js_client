@@ -63,7 +63,7 @@ class GeometryInfo {
   }
 }
 
-class GeometryManager {
+export class GeometryManager {
   private _geometries: Map<number, GeometryInfo> =
     new Map();
 
@@ -130,12 +130,8 @@ class GeometryManager {
   }
 }
 
-const geometryManager =
-  new GeometryManager();
-
-geometryManager.loadFromFile();
-
 export function loadGeometryFromFile(
+  manager: GeometryManager,
   filePath: string
 ) {
   if (!fs.existsSync(filePath)) {
@@ -157,7 +153,7 @@ export function loadGeometryFromFile(
       filePath
     );
 
-  geometryManager.addGeometry(
+  manager.addGeometry(
     geometry
   );
 
@@ -216,7 +212,7 @@ router.post(
           finalPath
         );
 
-      geometryManager.addGeometry(
+      req.simulation.geometryManager.addGeometry(
         geometry
       );
 
@@ -248,7 +244,7 @@ router.delete("/:id", (req, res) => {
   );
 
   const deleted =
-    geometryManager.deleteGeometry(
+    req.simulation.geometryManager.deleteGeometry(
       id
     );
 
