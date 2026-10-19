@@ -120,7 +120,7 @@ class Cartesion_Grid {
 /* =========================
    GRID MANAGER (OWNER)
 ========================= */
-class GridManager {
+export class GridManager {
   private _grids: Map<number, Cartesion_Grid> = new Map();
 
   createGrid(gridId: number) {
@@ -184,7 +184,7 @@ class GridManager {
   }
 }
 
-const gridManager = new GridManager();
+export const gridManager = new GridManager();
 
 // all objects live in manager maps in memory, loadedIds are computed from memory objects.
 gridManager.loadFromFile();

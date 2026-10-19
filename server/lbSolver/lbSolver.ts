@@ -291,7 +291,7 @@ class LBSolver {
   }
 }
 
-class LBSolverManager {
+export class LBSolverManager {
   private _binaryName: string = "Talos";
   private _privateSolverFolder: string = "Lbm";
   // TBD: This is unfortunately duplicated between here and the LBSolver class
@@ -425,7 +425,7 @@ class LBSolverManager {
   }
 }
 
-const solverManager = new LBSolverManager();
+export const solverManager = new LBSolverManager();
 solverManager.loadFromFile();
 
 //routes
@@ -435,8 +435,14 @@ router.get("/", (_req, res) => {
   res.json(solverManager.toJSON());
 });
 
+router.get("/:lbId", (req, res) => {
+  const solver = solverManager.getSolver(Number(req.params.lbId));
+  if (!solver) return res.status(404).json({ error: "Solver not found" });
+  res.json(solver.toJSON());
+});
+
 // CREATE SOLVER
-// curl -X POST http://localhost:4000/lb_solver
+// curl -X POST http://localhost:4000/simulation/1/lbsolver
 router.post("/", (req, res) => {
   try {
     const lbId = idCounter.next("lb_solver");

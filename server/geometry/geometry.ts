@@ -63,7 +63,7 @@ class GeometryInfo {
   }
 }
 
-class GeometryManager {
+export class GeometryManager {
   private _geometries: Map<number, GeometryInfo> =
     new Map();
 
@@ -137,7 +137,7 @@ class GeometryManager {
   }
 }
 
-const geometryManager =
+export const geometryManager =
   new GeometryManager();
 
 geometryManager.loadFromFile();

@@ -26,7 +26,7 @@ export class Simulation {
 
     this._createButton = document.createElement("button");
     this._createButton.type = "button";
-    this._createButton.textContent = "Create";
+    this._createButton.textContent = "Simulation";
     this._createButton.className =
       "px-5 py-2 rounded-md border border-gray-300 font-medium text-gray-700 bg-white hover:bg-blue-400";
     this._createButton.setAttribute("aria-controls", "simulation-workbench");

@@ -8,11 +8,9 @@ import {existsSync, readdirSync} from 'fs';
 import { ServerConfig } from './serverConfig.js';
 // import userRouter from './user/user.js'; // use the default export
 // import { isCurrentUser, findUserInfoByUserId } from './user/user.js';
-import geometryRouter from './geometry/geometry.js';
 import projectRouter from './project.js';
-import gridRouter from './grid/grid.js';
 import cameraRouter from './camera/camera.js';
-import LBSolverRouter from './lbSolver/lbSolver.js';
+import simulationRouter from './simulation/simulation.js';
 //import { startGrpcServer } from './grpc/grpcServer.js';
 //import { startGrpcServerCamera } from './grpc/grpcServerCamera.js';
 
@@ -99,9 +97,8 @@ app.use('/workdir', express.static(ServerConfig.workdir));
 
 // Service specific routers
 app.use("/project", projectRouter);
-app.use("/geometry", geometryRouter);
-app.use("/grid", gridRouter);
-app.use("/lb_solver", LBSolverRouter);
+// parent router
+app.use("/simulation", simulationRouter);
 app.use("/camera", cameraRouter);
 
 // ============ Camera Rendering Pipeline Endpoints ============

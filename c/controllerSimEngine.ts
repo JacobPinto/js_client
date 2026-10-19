@@ -3,7 +3,7 @@ import { SpeedUnit, AccelerationUnit } from "../m/quantities.js";
 
 import { ModelSimEngine } from "../m/modelSimEngine.js";
 import { CameraState } from "../v/canvas.js";
-import { readState } from "../explorer/inputReader.js";
+import { readState, simulationEndpoint } from "../explorer/inputReader.js";
 
 /*
 interface for server requests.
@@ -211,9 +211,9 @@ export class ControllerSimEngine {
     body: Record<string, unknown>,
   ): Promise<void> {
     const endpointMap: Record<ExplorerEntityType, string> = {
-      lb_solver: `/lb_solver/${selection.id}`,
-      grid: `/grid/${selection.id}`,
-      geometry: `/geometry/${selection.id}`,
+      lb_solver: simulationEndpoint(`lbsolver/${selection.id}`),
+      grid: simulationEndpoint(`grid/${selection.id}`),
+      geometry: simulationEndpoint(`geometry/${selection.id}`),
     };
 
     const response = await serverRequest({
@@ -381,7 +381,7 @@ export class ControllerSimEngine {
       const formData = new FormData();
       formData.append("file", file);
 
-      const response = await fetch(`http://localhost:4000/geometry/loadfile`, {
+      const response = await fetch(`http://localhost:4000${simulationEndpoint("geometry/loadfile")}`, {
         method: "POST",
         body: formData,
       });
@@ -497,7 +497,7 @@ export class ControllerSimEngine {
 
       const gridResult = await serverRequest({
         method: "POST",
-        endpoint: `/grid`,
+        endpoint: simulationEndpoint("grid"),
         body: {},
       });
 
@@ -506,7 +506,7 @@ export class ControllerSimEngine {
 
       const result = await serverRequest({
         method: "POST",
-        endpoint: `/grid/${gridId}/block`,
+        endpoint: simulationEndpoint(`grid/${gridId}/block`),
         body: {
           blockId,
           nb_points: this._model.nbPoints.getData(),
@@ -531,7 +531,7 @@ export class ControllerSimEngine {
     try {
       const lbresult = await serverRequest({
         method: "POST",
-        endpoint: `/lb_solver`,
+        endpoint: simulationEndpoint("lbsolver"),
         body: {},
       });
 
@@ -557,7 +557,7 @@ export class ControllerSimEngine {
 
       await serverRequest({
         method: this.solverFieldExists(lbId, "eqn_str") ? "PUT" : "POST",
-        endpoint: `/lb_solver/${lbId}/eqn_str`,
+        endpoint: simulationEndpoint(`lbsolver/${lbId}/eqn_str`),
         body: { eqn_str: this._model.eqn_str.getData() },
       });
 
@@ -580,7 +580,7 @@ export class ControllerSimEngine {
 
       await serverRequest({
         method: this.solverFieldExists(lbId, "initial_conditions") ? "PUT" : "POST",
-        endpoint: `/lb_solver/${lbId}/initial_conditions`,
+        endpoint: simulationEndpoint(`lbsolver/${lbId}/initial_conditions`),
         body: {
           velocity: this._model.velocity.getData(),
           viscosity: this._model.viscosity.getData(),
@@ -623,8 +623,8 @@ export class ControllerSimEngine {
       const response = await serverRequest({
         method: existingBoundaryCondition ? "PUT" : "POST",
         endpoint: existingBoundaryCondition
-          ? `/lb_solver/${lbId}/boundary_condition/${bcId}`
-          : `/lb_solver/${lbId}/boundary_condition`,
+          ? simulationEndpoint(`lbsolver/${lbId}/boundary_condition/${bcId}`)
+          : simulationEndpoint(`lbsolver/${lbId}/boundary_condition`),
         body: {
           type: this._model.bcType.getData(),
           data: this._model.bcData.getData(),
@@ -663,7 +663,7 @@ export class ControllerSimEngine {
 
       await serverRequest({
         method: this.solverFieldExists(lbId, "run") ? "PUT" : "POST",
-        endpoint: `/lb_solver/${lbId}/run`,
+        endpoint: simulationEndpoint(`lbsolver/${lbId}/run`),
         body: { iterationCount: this._model.run.getData() },
       });
 
@@ -726,7 +726,7 @@ export class ControllerSimEngine {
     try {
       await serverRequest({
         method: "POST",
-        endpoint: `/lb_solver/${lbId}/launch`,
+        endpoint: simulationEndpoint(`lbsolver/${lbId}/launch`),
         body: {},
       });
 

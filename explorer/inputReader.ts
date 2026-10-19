@@ -1,5 +1,11 @@
+const DEFAULT_SIMULATION_ID = 1;
+
+export function simulationEndpoint(path: string): string {
+  return `/simulation/${DEFAULT_SIMULATION_ID}/${path}`;
+}
+
 export async function readSolversJson(): Promise<unknown> {
-  const response = await fetch("/lb_solver");
+  const response = await fetch(simulationEndpoint("lbsolver"));
 
   if (!response.ok) {
     throw new Error(`Unable to read solvers: ${response.status}`);
@@ -9,7 +15,7 @@ export async function readSolversJson(): Promise<unknown> {
 }
 
 export async function readGridJson(): Promise<unknown> {
-  const response = await fetch("/grid");
+  const response = await fetch(simulationEndpoint("grid"));
 
   if (!response.ok) {
     throw new Error(`Unable to read grids: ${response.status}`);
@@ -19,7 +25,7 @@ export async function readGridJson(): Promise<unknown> {
 }
 
 export async function readGeometryJson(): Promise<unknown> {
-  const response = await fetch("/geometry");
+  const response = await fetch(simulationEndpoint("geometry"));
 
   if (!response.ok) {
     throw new Error(`Unable to read geometry: ${response.status}`);
