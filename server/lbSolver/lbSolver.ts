@@ -114,20 +114,24 @@ class LBSolver {
 
   private _lbId: number;
   private _name: string;
-  private _outputFilePath: string;
+  private _privateFolder: string;
   private _eqnStr: string | null = null;
   private _run: Run | null = null;
   private _initialConditions: InitialConditions | null = null;
   private _boundaryConditions: Map<number, BoundaryConditionBase> = new Map();
 
-  constructor(lbId: number, privateSolverFolder: string) {
+  constructor(lbId: number, privateFolder: string) {
     this._lbId = lbId;
     this._name = "input.json";
-    this._outputFilePath = path.join(privateSolverFolder, this._name);
+    this._privateFolder = privateFolder;
   }
 
   get id() {
     return this._lbId;
+  }
+
+  get privateFolder() {
+    return this._privateFolder;
   }
 
   setEquation(eqn: string) {
@@ -212,7 +216,7 @@ export class LBSolverManager {
     const solver = this.solvers.get(id);
     if (!solver) return false;
 
-    const privateSolverFolder = path.join(this._parentFolder, this._privateSolverFolder, id.toString());
+    const privateSolverFolder = solver.privateFolder;
     if (existsSync(privateSolverFolder)) {
       fs.rmSync(privateSolverFolder, { recursive: true, force: true });
     }
