@@ -68,9 +68,15 @@ class SimulationManager
   }
 
   deleteSimulation(id: number): boolean {
-    if (!this._simulations.has(id)) return false;
-    this._simulations.delete(id);
-    return true;
+    const simulation = this._simulations.get(id);
+    if (!simulation) return false;
+
+    const privateFolder = path.join(ServerConfig.workdir, this._privateFolder, id.toString());
+    if (existsSync(privateFolder)) {
+      fs.rmSync(privateFolder, { recursive: true, force: true });
+    }
+
+    return this._simulations.delete(id);
   }
 }
 

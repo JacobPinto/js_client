@@ -118,7 +118,7 @@ class LBSolver {
   private _eqnStr: string | null = null;
   private _run: Run | null = null;
   private _initialConditions: InitialConditions | null = null;
-  private _boundaryConditions: BoundaryConditionBase[] = [];
+  private _boundaryConditions: Map<number, BoundaryConditionBase> = new Map();
 
   constructor(lbId: number, privateSolverFolder: string) {
     this._lbId = lbId;
@@ -143,21 +143,18 @@ class LBSolver {
   }
 
   addBoundaryCondition(bc: BoundaryConditionBase) {
-    this._boundaryConditions.push(bc);
+    this._boundaryConditions.set(bc.bcId, bc);
   }
 
-  removeBoundaryCondition(index: number) {
-    if (index < 0 || index >= this._boundaryConditions.length) {
-      throw new Error("Invalid boundary condition index");
-    }
-    this._boundaryConditions.splice(index, 1);
+  deleteBoundaryCondition(bcId: number) {
+    return this._boundaryConditions.delete(bcId);
   }
 
   reset() {
     this._eqnStr = null;
     this._initialConditions = null;
     this._run = null;
-    this._boundaryConditions = [];
+    this._boundaryConditions = new Map();
   }
 
   get eqnStr() {
@@ -192,6 +189,10 @@ export class LBSolverManager {
     this._parentFolder = parentFolder;
   }
 
+  getSolver(id: number) {
+    return this.solvers.get(id);
+  }
+
   createSolver(id: number) {
 
     // Create a unique folder for each solver based on its ID
@@ -205,6 +206,18 @@ export class LBSolverManager {
     }
 
     console.log(`Created solver ${id} and its folder at ${privateSolverFolder}`);
+  }
+
+  deleteSolver(id: number) {
+    const solver = this.solvers.get(id);
+    if (!solver) return false;
+
+    const privateSolverFolder = path.join(this._parentFolder, this._privateSolverFolder, id.toString());
+    if (existsSync(privateSolverFolder)) {
+      fs.rmSync(privateSolverFolder, { recursive: true, force: true });
+    }
+
+    return this.solvers.delete(id);
   }
 
   launchSolver(id: number) {
@@ -231,14 +244,6 @@ export class LBSolverManager {
       cwd: privateSolverFolder,
       stdio: "inherit",
     });
-  }
-
-  getSolver(id: number) {
-    return this.solvers.get(id);
-  }
-
-  deleteSolver(id: number) {
-    return this.solvers.delete(id);
   }
 }
 
@@ -312,6 +317,24 @@ router.post("/:lbId/boundary_condition", (req, res) => {
   solver.addBoundaryCondition(bc);
 
   res.json({ success: true, message: "Boundary condition created successfully", bcId: bcId });
+});
+
+// Delete a boundary condition
+router.delete("/:lbId/boundary_condition/:bcId", (req, res) => {
+  const lbId = Number(req.params.lbId);
+  const bcId = Number(req.params.bcId);
+  const solver = req.simulation.lbSolverManager.getSolver(lbId);
+
+  if (!solver) {
+    return res.status(404).json({error: "Solver not found"});
+  }
+
+  const deleted = solver.deleteBoundaryCondition(bcId);
+  if (!deleted) {
+    return res.status(404).json({error: "Boundary condition not found"});
+  }
+
+  res.json({ success: true, message: "Boundary condition deleted successfully", bcId: bcId });
 });
 
 // delete solver
