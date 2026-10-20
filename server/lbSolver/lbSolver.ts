@@ -187,14 +187,14 @@ export class LBSolverManager {
   private _binaryInputFile: string = "input.json";
   private _binaryOutputPrefix: string = "solution";
   private _binaryArgs: string[] = [];
-  private solvers: Map<number, LBSolver> = new Map();
+  private _solvers: Map<number, LBSolver> = new Map();
 
   constructor(parentFolder : string) {
     this._parentFolder = parentFolder;
   }
 
   getSolver(id: number) {
-    return this.solvers.get(id);
+    return this._solvers.get(id);
   }
 
   createSolver(id: number) {
@@ -203,7 +203,7 @@ export class LBSolverManager {
     const privateSolverFolder = path.join(this._parentFolder, this._privateSolverFolder, id.toString());
 
     const solver = new LBSolver(id, privateSolverFolder);
-    this.solvers.set(id, solver);
+    this._solvers.set(id, solver);
 
     if (!existsSync(privateSolverFolder)) {
       mkdirSync(privateSolverFolder, { recursive: true });
@@ -213,7 +213,7 @@ export class LBSolverManager {
   }
 
   deleteSolver(id: number) {
-    const solver = this.solvers.get(id);
+    const solver = this._solvers.get(id);
     if (!solver) return false;
 
     const privateSolverFolder = solver.privateFolder;
@@ -221,7 +221,7 @@ export class LBSolverManager {
       fs.rmSync(privateSolverFolder, { recursive: true, force: true });
     }
 
-    return this.solvers.delete(id);
+    return this._solvers.delete(id);
   }
 
   launchSolver(id: number) {

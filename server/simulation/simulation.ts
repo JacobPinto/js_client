@@ -29,7 +29,7 @@ export class Simulation
     this._name = name;
     this._description = description;
 
-    this._geometryManager = new GeometryManager();
+    this._geometryManager = new GeometryManager(privateFolder);
     this._gridManager = new GridManager();
     this._lbSolverManager = new LBSolverManager(privateFolder);
   }
