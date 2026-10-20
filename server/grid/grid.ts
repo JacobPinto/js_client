@@ -1,13 +1,9 @@
 import express from "express";
-import fs from "fs";
-import jsonWriter from "../base/jsonWriter.js";
+import fs, { existsSync, mkdirSync } from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
+
 import { idCounter } from "../idCounter.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const SIMULATION_PATH = path.join(__dirname, "../../simulation.json");
 const router = express.Router();
 // #TBD 
 // Client server/sided object.
@@ -19,13 +15,7 @@ const router = express.Router();
 // communication interface between GUi and server
 // it must contain an unique id which matches the server side
 
-// type BlockUpdate = {
-//   nb_points?: [number, number];
-//   start_coords?: [number, number];
-//   end_coords?: [number, number];
-// };
-
-class Block { 
+class Block {
   private _blockId: number; // #TBD auto generated unique id for the block
   private _nb_points: number[]; // dynamic array for one, two, or three dimensions
   private _start_coords: number[]; // dynamic array for one, two, or three dimensions
@@ -41,150 +31,92 @@ class Block {
     this._nb_points = nb_points;
     this._start_coords = start_coords;
     this._end_coords = end_coords;
-
-    // if (!this.validate()) {
-    //   throw new Error("Invalid block parameters");
-    // }
   }
 
-  getId() {
+  get blockId() {
     return this._blockId;
   }
-
-  toJSON() {
-    return {
-      blockId: this._blockId,
-      nb_points: this._nb_points,
-      start_coords: this._start_coords,
-      end_coords: this._end_coords,
-    };
-  }
-  
-
-  // private update(data: BlockUpdate) { 
-  //   if (data.nb_points) this._nb_points = data.nb_points;
-  //   if (data.start_coords) this._start_coords = data.start_coords;
-  //   if (data.end_coords) this._end_coords = data.end_coords;
-  // }
-
-  // private validate() {
-  //   const [nx, ny] = this._nb_points; 
-  //   const [x1, y1] = this._start_coords;
-  //   const [x2, y2] = this._end_coords;
-
-  //   return nx > 0 && ny > 0 && x2 > x1 && y2 > y1;
-  // }
 }
-// Grid class is a collection of blocks.
 
-/* =========================
-   GRID (CSO)
-========================= */
+
+// Grid class is a collection of blocks.
 class Cartesion_Grid {
   private _gridId: number;
-  private _blocks: Map<number, Block>;
+  private _privateFolder: string;
+  private _blocks: Map<number, Block> = new Map();
 
-  constructor(gridId: number) {
+  constructor(gridId: number, privateFolder: string) {
     this._gridId = gridId;
-    this._blocks = new Map();
+    this._privateFolder = privateFolder;
   }
 
-  getId() {
+  get id() {
     return this._gridId;
   }
 
+  get privateFolder() {
+    return this._privateFolder;
+  }
+
+  get blocks() {
+    return this._blocks;
+  }
+
   addBlock(block: Block) {
-    if (this._blocks.has(block.getId())) {
+    if (this._blocks.has(block.blockId)) {
       throw new Error("Block ID already exists");
     }
-    this._blocks.set(block.getId(), block);
+    this._blocks.set(block.blockId, block);
   }
 
   removeBlock(blockId: number) {
     return this._blocks.delete(blockId);
   }
-
-  toJSON() {
-    return {
-      gridId: this._gridId, // #TBD rename grid class to cartesian grid and also remove _id
-      block: Array.from(this._blocks.values()).map(b => b.toJSON()),
-    };
-  }
-
-  // Override write() to store grids in a single array instead of individual keys
-  write() {
-    jsonWriter.postMessage({ type: "arrayMerge", arrayKey: "cartesian_grid", idField: "gridId", id: this._gridId, data: this.toJSON() });
-  }
 }
 
-/* =========================
-   GRID MANAGER (OWNER)
-========================= */
 export class GridManager {
+  private _parentFolder: string;
+  private _privateFolder: string = "Grid";
   private _grids: Map<number, Cartesion_Grid> = new Map();
 
-  createGrid(gridId: number) {
-    if (this._grids.has(gridId)) {
-      throw new Error("Grid already exists");
-    }
-    const grid = new Cartesion_Grid(gridId);
-    this._grids.set(gridId, grid); 
+  constructor(parentFolder: string) {
+    this._parentFolder = parentFolder;
   }
 
   getGrid(gridId: number) {
     return this._grids.get(gridId);
   }
 
-  deleteGrid(gridId: number) {
-    return this._grids.delete(gridId);
+  createGrid(gridId: number) {
+    const privateFolder = path.join(this._parentFolder, this._privateFolder, gridId.toString());
+
+    const grid = new Cartesion_Grid(gridId, privateFolder);
+    this._grids.set(gridId, grid);
+
+    if (!existsSync(privateFolder)) {
+      mkdirSync(privateFolder, { recursive: true });
+    }
+
+    console.log(`Created grid ${gridId} and its folder at ${privateFolder}`);
   }
 
-  loadFromFile() {
-    try {
-      const simulationPath = path.join(__dirname, "../../simulation.json");
+  deleteGrid(gridId: number) {
+    const grid = this._grids.get(gridId);
+    if (!grid) return false;
 
-      if (fs.existsSync(simulationPath)) {
-        const data = JSON.parse(fs.readFileSync(simulationPath, "utf-8"));
-
-        // Load all grids from the 'cartesian_grid' array
-        if (Array.isArray(data.cartesian_grid)) {
-          const loadedGridIds: number[] = [];
-          const loadedBlockIds: number[] = [];
-
-          data.cartesian_grid.forEach((gridData: any) => {
-            const cartesion_grid = new Cartesion_Grid(gridData.gridId);
-            loadedGridIds.push(gridData.gridId);
-
-            gridData.block?.forEach((b: any) => {
-              const block = new Block(
-                b.blockId,
-                b.nb_points,
-                b.start_coords,
-                b.end_coords
-              );
-              cartesion_grid.addBlock(block);
-              loadedBlockIds.push(b.blockId);
-            });
-
-            this._grids.set(cartesion_grid.getId(), cartesion_grid);
-            console.log(`Loaded grid ${gridData.gridId} from simulation.json`);
-          });
-
-          idCounter.sync("grid", loadedGridIds);
-          idCounter.sync("block", loadedBlockIds);
-        }
-      }
-    } catch (err) {
-      console.warn("Init failed:", err);
+    if (existsSync(grid.privateFolder)) {
+      fs.rmSync(grid.privateFolder, { recursive: true, force: true });
     }
+
+    return this._grids.delete(gridId);
   }
 }
 
-/* =========================
-   ROUTES
-========================= */
+//-------------------------------------------------------------------------------------------------
+// Routes
+//-------------------------------------------------------------------------------------------------
 
-// CREATE GRID
+// Create Grid
 router.post("/", (req, res) => {
   try {
     const gridId = idCounter.next("grid");
@@ -193,7 +125,6 @@ router.post("/", (req, res) => {
     if (!grid) {
       throw new Error("Failed to create grid");
     }
-    grid.write(); 
 
     res.json({ success: true, gridId, grid });
   } catch (err: any) {
@@ -201,54 +132,54 @@ router.post("/", (req, res) => {
   }
 });
 
-// CREATE BLOCK
+// Create Block
 router.post("/:gridId/block", (req, res) => {
   try {
-    const { gridId } = req.params;
-    const blockId = idCounter.next("block");
-    const {nb_points, start_coords, end_coords } = req.body;
+    const gridId = Number(req.params.gridId);
+    const grid = req.simulation.gridManager.getGrid(gridId);
+    if (!grid) {
+      return res.status(404).json({ error: "Grid not found" });
+    }
 
-    const grid = req.simulation.gridManager.getGrid(Number(gridId));
-    if (!grid) return res.status(404).json({ error: "Grid not found" });
+    const blockId = idCounter.next("block");
+    const { nb_points, start_coords, end_coords } = req.body;
 
     const block = new Block(blockId, nb_points, start_coords, end_coords);
     grid.addBlock(block);
-    grid.write(); 
 
-    res.json({ success: true, block });
+    res.json({ success: true, blockId, block });
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
 });
 
-// DELETE BLOCK
+// Delete Block
 router.delete("/:gridId/block/:blockId", (req, res) => {
-  const grid = req.simulation.gridManager.getGrid(Number(req.params.gridId));
-  if (!grid) return res.status(404).json({ error: "Grid not found" });
+  const gridId = Number(req.params.gridId);
+  const blockId = Number(req.params.blockId);
 
-  const removed = grid.removeBlock(Number(req.params.blockId));
-  if (!removed) return res.status(404).json({ error: "Block not found" });
-
-  grid.write();
-  res.json({ success: true });
-});
-
-// DELETE GRID
-router.delete("/:gridId", (req, res) => {
-  const { gridId } = req.params;
-  const deleted = req.simulation.gridManager.deleteGrid(Number(req.params.gridId));
-  if (!deleted) return res.status(404).json({ error: "Grid not found" });
-
-  const simulationPath = path.join(__dirname, "../../simulation.json");
-  if (fs.existsSync(simulationPath)) {
-    const data = JSON.parse(fs.readFileSync(simulationPath, "utf-8"));
-    if (Array.isArray(data.cartesian_grid)) {
-      data.cartesian_grid = data.cartesian_grid.filter((g: any) => g.gridId !== Number(gridId));
-      fs.writeFileSync(simulationPath, JSON.stringify(data, null, 2));
-    }
+  const grid = req.simulation.gridManager.getGrid(gridId);
+  if (!grid) {
+    return res.status(404).json({ error: "Grid not found" });
   }
 
-  res.json({ success: true });
+  const deleted = grid.removeBlock(blockId);
+  if (!deleted) {
+    return res.status(404).json({ error: "Block not found" });
+  }
+
+  res.json({ success: true, message: "Block deleted successfully", blockId });
+});
+
+// Delete Grid
+router.delete("/:gridId", (req, res) => {
+  const gridId = Number(req.params.gridId);
+  const deleted = req.simulation.gridManager.deleteGrid(gridId);
+  if (!deleted) {
+    return res.status(404).json({ error: "Grid not found" });
+  }
+
+  res.json({ success: true, message: "Grid deleted successfully", gridId });
 });
 
 export default router;
