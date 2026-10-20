@@ -32,11 +32,6 @@ export class Simulation
     this._geometryManager = new GeometryManager();
     this._gridManager = new GridManager();
     this._lbSolverManager = new LBSolverManager(privateFolder);
-
-    // seed each manager from the shared on-disk state, same as the old module singletons did
-    this._geometryManager.loadFromFile();
-    this._gridManager.loadFromFile();
-    this._lbSolverManager.loadFromFile();
   }
 
   get id() { return this._id; }
@@ -96,9 +91,9 @@ export function resolveSimulation(req: Request, res: Response, next: NextFunctio
 }
 
 
-/* =========================
-   ROUTES
-========================= */
+//-------------------------------------------------------------------------------------------------
+// Routes
+//-------------------------------------------------------------------------------------------------
 
 /** 
  * Create Simulation:
