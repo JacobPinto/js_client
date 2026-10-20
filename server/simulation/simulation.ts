@@ -2,6 +2,7 @@ import express from "express";
 import path from "path";
 import fs, { existsSync, mkdirSync } from "fs";
 import type { Request, Response, NextFunction } from "express";
+
 import { GeometryManager } from "../geometry/geometry.js";
 import { GridManager } from "../grid/grid.js";
 import { LBSolverManager } from "../lbSolver/lbSolver.js";
@@ -9,6 +10,7 @@ import { idCounter } from "../idCounter.js";
 import { ServerConfig } from "../serverConfig.js";
 
 const router = express.Router();
+
 
 export class Simulation
 {
@@ -48,8 +50,8 @@ export class Simulation
 
 class SimulationManager
 {
-  private _simulations: Simulation[] = [];
   private _privateFolder: string = "Simulation";
+  private _simulations: Map<number, Simulation> = new Map();
 
   createSimulation(id: number, name?: string, description?: string): Simulation {
 
@@ -62,18 +64,17 @@ class SimulationManager
     console.log(`Created simulation ${id} and its folder at ${privateFolder}`);
 
     const simulation = new Simulation(id, privateFolder, name, description);
-    this._simulations.push(simulation);
+    this._simulations.set(id, simulation);
     return simulation;
   }
 
   getSimulation(id: number): Simulation | undefined {
-    return this._simulations.find(sim => sim.id === id);
+    return this._simulations.get(id);
   }
 
   deleteSimulation(id: number): boolean {
-    const index = this._simulations.findIndex(sim => sim.id === id);
-    if (index === -1) return false;
-    this._simulations.splice(index, 1);
+    if (!this._simulations.has(id)) return false;
+    this._simulations.delete(id);
     return true;
   }
 }
@@ -104,8 +105,6 @@ export function resolveSimulation(req: Request, res: Response, next: NextFunctio
  * Example curl cmd: 
  * curl -X POST http://localhost:4000/simulation -H "Content-Type: application/json" -d '{"name": "Test Simulation", "description": "This is a test simulation"}'
  */
-
-
 router.post("/", (req, res) => {
   const id = idCounter.next("simulation");
   const { name, description } = req.body;

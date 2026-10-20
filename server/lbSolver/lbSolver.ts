@@ -1,17 +1,15 @@
 import express from "express";
 import fs, { existsSync, mkdirSync } from "fs";
 import { spawn } from "child_process";
-import jsonWriter from "../base/jsonWriter.js";
 import path from "path";
-import { fileURLToPath } from "url";
+
+import jsonWriter from "../base/jsonWriter.js";
 import { idCounter } from "../idCounter.js";
 import { toVector } from "../utils.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const SIMULATION_PATH = path.join(__dirname, "../../simulation.json");
+import { ServerConfig } from "../serverConfig.js";
 
 const router = express.Router();
+
 
 // all enums and classes will be in lb solver and private
 export enum BoundaryType {
@@ -29,7 +27,6 @@ class InitialConditions {
     this._viscosity = viscosity;
   }
 
-  // Getters
   get velocity() {
     return this._velocity;
   }
@@ -51,20 +48,14 @@ class Run {
   }
 }
 
-// Base Class for Boundary Conditions // rename BoundaryConditionBase
+// Base Class for Boundary Conditions
 class BoundaryConditionBase  {
-  // unique id for the boundary condition
   private _bcId: number;
   private _type: BoundaryType;
-  private _data?: number[]; // vector of data for the boundary condition //
-  private _norm: number[]; // normal vector for the boundary condition, if applicable. normal is also a vector like data
+  private _data?: number[];
+  private _norm: number[];
 
-  constructor(
-    bcId: number,
-    bctype: BoundaryType,
-    data: number[] | undefined,
-    norm: number[],
-  ) {
+  constructor( bcId: number, bctype: BoundaryType, data: number[] | undefined, norm: number[] ) {
     this._bcId = bcId;
     this._type = bctype;
     this._data = data;
@@ -88,8 +79,9 @@ class BoundaryConditionBase  {
   }
 }
 
-// Child Class for Constant Velocity Wall Boundary Condition
+
 class ConstantVelocityWall extends BoundaryConditionBase {
+
   constructor(bcId: number, data: number[] | undefined, norm: number[]) {
     super(bcId, BoundaryType.ConstantVelocityWall, data, norm);
   }
@@ -105,7 +97,7 @@ class ConstantVelocityWall extends BoundaryConditionBase {
   // }
 }
 
-// Child Class for Bounce Back Boundary Condition
+
 class BounceBack extends BoundaryConditionBase {
   constructor(bcId: number, norm: number[]) {
     super(bcId, BoundaryType.bounceBack, undefined, norm);
@@ -120,14 +112,10 @@ class BounceBack extends BoundaryConditionBase {
   // }
 }
 
-// FACTORY CLASS for creating boundary conditions based on type
+
 class BoundaryConditionFactory {
-  static create(
-    type: BoundaryType,
-    bcId: number,
-    data?: number[],
-    norm: number[] = [0],
-  ): BoundaryConditionBase {
+
+  static create( type: BoundaryType, bcId: number, data?: number[], norm: number[] = [0] ): BoundaryConditionBase {
     switch (type) {
       case BoundaryType.ConstantVelocityWall:
         return new ConstantVelocityWall(bcId, data, norm);
@@ -151,14 +139,7 @@ class LBSolver {
   private _lbId: number;
   private _name: string;
   private _outputFilePath: string;
-  private _eqn_str: string | null = null;
-
-  // #TDB base class for the boundary conditions
-  // for each type of boundary conditions there will be a child class and child class will extend the base class
-  // some members of the boundry condition class type will be a enum, data should be a vector, list of boundary condn bassed on interface class.
-  //this list of boundry condn stored in lbsolver class
-
-  //list of boundary conditions for the lb solver
+  private _eqnStr: string | null = null;
   private _run: Run | null = null;
   private _initialConditions: InitialConditions | null = null;
   private _boundaryConditions: BoundaryConditionBase[] = [];
@@ -169,7 +150,7 @@ class LBSolver {
     this._outputFilePath = path.join(privateSolverFolder, this._name);
   }
 
-  getId() {
+  get id() {
     return this._lbId;
   }
 
@@ -182,7 +163,7 @@ class LBSolver {
   toJSON() {
     return {
       id: this._lbId,
-      eqn_str: this._eqn_str,
+      eqn_str: this._eqnStr,
       initial_conditions: this._initialConditions
         ? {
             velocity: this._initialConditions.velocity,
@@ -207,10 +188,8 @@ class LBSolver {
     };
   }
 
-  /* ===== SETTERS ===== */
-
   setEquation(eqn: string) {
-    this._eqn_str = eqn;
+    this._eqnStr = eqn;
   }
 
   setInitialConditions(velocity: number, viscosity: number) {
@@ -233,16 +212,14 @@ class LBSolver {
   }
 
   reset() {
-    this._eqn_str = null;
+    this._eqnStr = null;
     this._initialConditions = null;
     this._run = null;
     this._boundaryConditions = [];
   }
 
-  /* ===== GETTERS ===== */
-
-  get eqn_str() {
-    return this._eqn_str;
+  get eqnStr() {
+    return this._eqnStr;
   }
 
   get initialConditions() {
@@ -257,6 +234,7 @@ class LBSolver {
     return this._boundaryConditions;
   }
 }
+
 
 export class LBSolverManager {
   private _binaryName: string = "Talos";
@@ -273,9 +251,6 @@ export class LBSolverManager {
   }
 
   createSolver(id: number) {
-    if (this.solvers.has(id)) {
-      throw new Error("Solver already exists");
-    }
 
     // Create a unique folder for each solver based on its ID
     const privateSolverFolder = path.join(this._parentFolder, this._privateSolverFolder, id.toString());
@@ -366,7 +341,7 @@ export class LBSolverManager {
               });
             }
 
-            this.solvers.set(solver.getId(), solver);
+            //this.solvers.set(solver.getId(), solver);
             console.log(`Loaded solver ${solverData.id} from simulation.json`);
           });
 
@@ -380,7 +355,7 @@ export class LBSolverManager {
   }
 }
 
-//routes
+// Routes
 
 /**
  * Create a solver:
@@ -404,7 +379,7 @@ router.post("/", (req, res) => {
   }
 });
 
-// SET EQUATION
+// Set the equation structure
 router.post("/:lbId/eqn_str", (req, res) => {
   const solver = req.simulation.lbSolverManager.getSolver(Number(req.params.lbId));
   if (!solver) {
@@ -417,7 +392,7 @@ router.post("/:lbId/eqn_str", (req, res) => {
   res.json({ success: true });
 });
 
-// INITIAL CONDITIONS
+// Set the initial conditions
 router.post("/:lbId/initial_conditions", (req, res) => {
   const solver = req.simulation.lbSolverManager.getSolver(Number(req.params.lbId));
   if (!solver) {
@@ -431,7 +406,7 @@ router.post("/:lbId/initial_conditions", (req, res) => {
   res.json({ success: true });
 });
 
-// ADD BC
+// Add a boundary condition
 router.post("/:lbId/boundary_condition", (req, res) => {
   const solver = req.simulation.lbSolverManager.getSolver(Number(req.params.lbId));
 
@@ -440,19 +415,9 @@ router.post("/:lbId/boundary_condition", (req, res) => {
   }
 
   const { type } = req.body;
-
-  const data = req.body.data
-    ? toVector(req.body.data)
-    : undefined;
-
-  const norm = req.body.norm
-    ? toVector(req.body.norm)
-    : [0];
-
-  const bcId = idCounter.next(
-    "boundaryCondition"
-  );
-
+  const data = req.body.data ? toVector(req.body.data) : undefined;
+  const norm = req.body.norm ? toVector(req.body.norm) : [0];
+  const bcId = idCounter.next("boundaryCondition");
   const bc = BoundaryConditionFactory.create(
     type,
     bcId,
@@ -464,10 +429,18 @@ router.post("/:lbId/boundary_condition", (req, res) => {
 
   solver.write();
 
-  res.json({
-    success: true,
-    bcId,
-  });
+  res.json({ success: true, message: "Boundary condition created successfully", bcId: bcId });
+});
+
+// delete solver
+router.delete("/:lbId", (req, res) => {
+  const { lbId } = req.params;
+  const deleted = req.simulation.lbSolverManager.deleteSolver(Number(req.params.lbId));
+  if (!deleted) {
+    return res.status(404).json({ error: "Solver not found" });
+  }
+
+  res.json({ success: true, message: "Solver deleted successfully", id: lbId });
 });
 
 
@@ -510,13 +483,6 @@ router.post("/:lbId/launch", (req, res) => {
   res.json({ success: true });
 });
 
-// DELETE SOLVER
-router.delete("/:lbId", (req, res) => {
-  const { lbId } = req.params;
-  const deleted = req.simulation.lbSolverManager.deleteSolver(Number(req.params.lbId));
-  if (!deleted) return res.status(404).json({ error: "Solver not found" });
 
-  res.json({ success: true });
-});
 
 export default router;
