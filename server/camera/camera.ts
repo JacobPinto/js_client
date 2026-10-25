@@ -2,7 +2,6 @@ import express from "express";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import jsonWriter from "../base/jsonWriter.js";
 import { createGrpcClient } from "../base/grpcClient.js";
 //import { grpcClientCamera } from "../grpc/grpcClientCamera.js";
 
@@ -75,10 +74,6 @@ class CentralCameraManager {
 
   updateState(panX: number, panY: number, zoom: number, azimuth: number, elevation: number) {
     this._camera.setState(panX, panY, zoom, azimuth, elevation);
-
-    // Write state to JSON on background thread
-    //jsonWriter.postMessage({ type: "keyValue", key: "camera", data: this._camera.toJSON(),
-    //                       filePath: this._camera.getPath() });
 
     // Forward state to gRPC server
     this._grpc.call("UpdateCamera", { panX, panY, zoom, azimuth, elevation })
