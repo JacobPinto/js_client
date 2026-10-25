@@ -4,6 +4,14 @@ import fs from "fs";
 import path from "path";
 
 import { idCounter } from "../idCounter.js";
+import { Serializable, expect } from "../base/serializable.js";
+
+export interface GeometryData {
+  id: number;
+  createdAt: string;
+  files: { id: number; name: string }[];
+}
+
 
 const router = express.Router();
 const upload = multer({ dest: "uploads/" });
@@ -15,9 +23,9 @@ class Geometry {
   private _privateFolder: string;
   private _files: Map<number, string> = new Map();
 
-  constructor(id: number, privateFolder: string) {
+  constructor(id: number, privateFolder: string, createdAt: Date = new Date()) {
     this._id = id;
-    this._createdAt = new Date();
+    this._createdAt = createdAt;
     this._privateFolder = privateFolder;
   }
 
@@ -40,9 +48,17 @@ class Geometry {
   addFile(id: number, fileName: string) {
     this._files.set(id, fileName);
   }
+
+  serialize(): GeometryData {
+    return {
+      id: this._id,
+      createdAt: this._createdAt.toISOString(),
+      files: Array.from(this._files, ([id, name]) => ({ id, name })),
+    };
+  }
 }
 
-export class GeometryManager {
+export class GeometryManager implements Serializable<GeometryData[]> {
   private _parentFolder: string;
   private _privateFolder: string = "geometry";
   private _geometries: Map<number, Geometry> = new Map();
@@ -55,10 +71,10 @@ export class GeometryManager {
     return this._geometries.get(id);
   }
 
-  createGeometry(id: number) {
+  createGeometry(id: number, createdAt?: Date) {
     const privateFolder = path.join(this._parentFolder, this._privateFolder, id.toString());
 
-    const geometry = new Geometry(id, privateFolder);
+    const geometry = new Geometry(id, privateFolder, createdAt);
     this._geometries.set(geometry.id, geometry);
 
     if (!fs.existsSync(privateFolder)) {
@@ -91,6 +107,27 @@ export class GeometryManager {
 
     fs.unlinkSync(filePath);
     return true;
+  }
+
+  serialize(): GeometryData[] {
+    return Array.from(this._geometries.values(), (g) => g.serialize());
+  }
+
+  deserialize(data: GeometryData[]): void {
+    expect(Array.isArray(data), "geometries");
+    this._geometries.clear();
+    for (const g of data) {
+      const createdAt = new Date(g?.createdAt);
+      expect(Number.isInteger(g?.id) && !isNaN(createdAt.getTime()) && Array.isArray(g.files), "geometry entry");
+      this.createGeometry(g.id, createdAt);
+      const geometry = this._geometries.get(g.id)!;
+      for (const f of g.files) {
+        expect(Number.isInteger(f?.id) && typeof f.name === "string", "geometry file entry");
+        geometry.addFile(f.id, path.basename(f.name));
+      }
+    }
+    idCounter.sync("geometry", [...this._geometries.keys()]);
+    idCounter.sync("file", data.flatMap((g) => g.files.map((f) => f.id)));
   }
 }
 

@@ -2,8 +2,15 @@ import express from "express";
 import fs, { existsSync, mkdirSync } from "fs";
 import path from "path";
 
-import { Block } from "./block.js";
+import { Block, BlockData } from "./block.js";
 import { idCounter } from "../idCounter.js";
+import { Serializable, expect } from "../base/serializable.js";
+
+export interface GridData {
+  id: number;
+  blocks: BlockData[];
+}
+
 
 const router = express.Router();
 
@@ -45,9 +52,13 @@ class CartesianGrid {
   removeBlock(blockId: number) {
     return this._blocks.delete(blockId);
   }
+
+  serialize(): GridData {
+    return { id: this._id, blocks: Array.from(this._blocks.values(), (b) => b.serialize()) };
+  }
 }
 
-export class GridManager {
+export class GridManager implements Serializable<GridData[]> {
   private _parentFolder: string;
   private _privateFolder: string = "grid";
   private _grids: Map<number, CartesianGrid> = new Map();
@@ -82,6 +93,25 @@ export class GridManager {
     }
 
     return this._grids.delete(gridId);
+  }
+
+  serialize(): GridData[] {
+    return Array.from(this._grids.values(), (g) => g.serialize());
+  }
+
+  deserialize(data: GridData[]): void {
+    expect(Array.isArray(data), "grids");
+    const restored = new Map<number, CartesianGrid>();
+    for (const g of data) {
+      expect(Number.isInteger(g?.id) && Array.isArray(g.blocks), "grid entry");
+      this.createGrid(g.id);
+      const grid = this._grids.get(g.id)!;
+      for (const b of g.blocks) grid.addBlock(Block.deserialize(b));
+      restored.set(g.id, grid);
+    }
+    this._grids = restored;
+    idCounter.sync("grid", [...restored.keys()]);
+    idCounter.sync("block", data.flatMap((g) => g.blocks.map((b) => b.id)));
   }
 }
 

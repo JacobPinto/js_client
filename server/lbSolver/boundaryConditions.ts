@@ -1,8 +1,17 @@
 
 
+import { expect, isNumberArray } from "../base/serializable.js";
+
 export enum BoundaryType {
   ConstantVelocityWall = "constant_velocity_wall",
   bounceBack = "bounce_back",
+}
+
+export interface BoundaryConditionData {
+  id: number;
+  type: BoundaryType;
+  data?: number[];
+  norm: number[];
 }
 
 // Base Class for Boundary Conditions
@@ -34,6 +43,10 @@ export class BoundaryConditionBase  {
   get norm() {
     return this._norm;
   }
+
+  serialize(): BoundaryConditionData {
+    return { id: this._bcId, type: this._type, ...(this._data ? { data: this._data } : {}), norm: this._norm };
+  }
 }
 
 
@@ -53,6 +66,14 @@ class BounceBack extends BoundaryConditionBase {
 
 
 export class BoundaryConditionFactory {
+
+  static deserialize(data: BoundaryConditionData): BoundaryConditionBase {
+    expect(Number.isInteger(data?.id), "boundary condition id");
+    expect(Object.values(BoundaryType).includes(data.type), "boundary condition type");
+    expect(data.data === undefined || isNumberArray(data.data), "boundary condition data");
+    expect(isNumberArray(data.norm), "boundary condition norm");
+    return BoundaryConditionFactory.create(data.type, data.id, data.data, data.norm);
+  }
 
   static create( type: BoundaryType, bcId: number, data?: number[], norm: number[] = [0] ): BoundaryConditionBase {
     switch (type) {

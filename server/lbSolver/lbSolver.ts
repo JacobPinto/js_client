@@ -6,8 +6,18 @@ import path from "path";
 import { idCounter } from "../idCounter.js";
 import { toVector } from "../utils.js";
 import { ServerConfig } from "../serverConfig.js";
-import { BoundaryConditionBase, BoundaryType, BoundaryConditionFactory } from "./boundaryConditions.js";
-import { InitialConditions } from "./initialConditions.js";
+import { BoundaryConditionBase, BoundaryType, BoundaryConditionFactory, BoundaryConditionData } from "./boundaryConditions.js";
+import { InitialConditions, InitialConditionsData } from "./initialConditions.js";
+import { Serializable, expect } from "../base/serializable.js";
+
+export interface LBSolverData {
+  id: number;
+  eqnStr: string | null;
+  run: { iterationCount: number } | null;
+  initialConditions: InitialConditionsData | null;
+  boundaryConditions: BoundaryConditionData[];
+}
+
 
 const router = express.Router();
 
@@ -91,10 +101,33 @@ class LBSolver {
   get boundaryConditions() {
     return this._boundaryConditions;
   }
+
+  serialize(): LBSolverData {
+    return {
+      id: this._lbId,
+      eqnStr: this._eqnStr,
+      run: this._run ? { iterationCount: this._run.iterationCount } : null,
+      initialConditions: this._initialConditions ? this._initialConditions.serialize() : null,
+      boundaryConditions: Array.from(this._boundaryConditions.values(), (bc) => bc.serialize()),
+    };
+  }
+
+  restore(data: LBSolverData) {
+    expect(data.eqnStr === null || typeof data.eqnStr === "string", "solver eqnStr");
+    expect(data.run === null || Number.isFinite(data.run?.iterationCount), "solver run");
+    expect(Array.isArray(data.boundaryConditions), "solver boundaryConditions");
+    this.reset();
+    this._eqnStr = data.eqnStr;
+    this._run = data.run ? new Run(data.run.iterationCount) : null;
+    this._initialConditions = data.initialConditions ? InitialConditions.deserialize(data.initialConditions) : null;
+    for (const bc of data.boundaryConditions) {
+      this.addBoundaryCondition(BoundaryConditionFactory.deserialize(bc));
+    }
+  }
 }
 
 
-export class LBSolverManager {
+export class LBSolverManager implements Serializable<LBSolverData[]> {
   private _binaryName: string = "Talos";
   private _parentFolder: string;
   private _privateSolverFolder: string = "lb";
@@ -137,6 +170,22 @@ export class LBSolverManager {
     }
 
     return this._solvers.delete(id);
+  }
+
+  serialize(): LBSolverData[] {
+    return Array.from(this._solvers.values(), (s) => s.serialize());
+  }
+
+  deserialize(data: LBSolverData[]): void {
+    expect(Array.isArray(data), "solvers");
+    this._solvers.clear();
+    for (const s of data) {
+      expect(Number.isInteger(s?.id), "solver id");
+      this.createSolver(s.id);
+      this._solvers.get(s.id)!.restore(s);
+    }
+    idCounter.sync("lb_solver", [...this._solvers.keys()]);
+    idCounter.sync("boundaryCondition", data.flatMap((s) => s.boundaryConditions.map((b) => b.id)));
   }
 
   launchSolver(id: number) {
@@ -298,6 +347,9 @@ router.post("/:lbId/launch", (req, res) => {
       error: "Solver not found",
     });
   }
+
+  // Persist the full simulation state so it can be restored on restart
+  req.simulation.save();
 
   // Implement the launch logic here
   req.simulation.lbSolverManager.launchSolver(Number(req.params.lbId));

@@ -1,3 +1,12 @@
+import { expect, isNumberArray } from "../base/serializable.js";
+
+export interface BlockData {
+  id: number;
+  nbPoints: number[];
+  startCoords: number[];
+  endCoords: number[];
+}
+
 
 export class Block {
   private _id: number;
@@ -31,5 +40,22 @@ export class Block {
 
   get endCoords() {
     return this._endCoords;
+  }
+
+  serialize(): BlockData {
+    return {
+      id: this._id,
+      nbPoints: this._nbPoints,
+      startCoords: this._startCoords,
+      endCoords: this._endCoords,
+    };
+  }
+
+  static deserialize(data: BlockData): Block {
+    expect(Number.isInteger(data?.id), "block id");
+    expect(isNumberArray(data.nbPoints), "block nbPoints");
+    expect(isNumberArray(data.startCoords), "block startCoords");
+    expect(isNumberArray(data.endCoords), "block endCoords");
+    return new Block(data.id, data.nbPoints, data.startCoords, data.endCoords);
   }
 }

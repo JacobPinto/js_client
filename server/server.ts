@@ -13,7 +13,7 @@ import projectRouter from './project.js';
 import gridRouter from './grid/grid.js';
 import cameraRouter from './camera/camera.js';
 import LBSolverRouter from './lbSolver/lbSolver.js';
-import simulationRouter, { resolveSimulation } from './simulation/simulation.js';
+import simulationRouter, { resolveSimulation, simulationManager } from './simulation/simulation.js';
 //import { startGrpcServer } from './grpc/grpcServer.js';
 //import { startGrpcServerCamera } from './grpc/grpcServerCamera.js';
 
@@ -130,6 +130,8 @@ app.use("/users", userRouter);*/
 // Redirect a respose through another endpoint
 
 // Listen on port
+
+simulationManager.loadAll();
 
 app.listen(ServerConfig.port, () => {
   console.log(`HTTP server running at http://localhost:${ServerConfig.port}`);

@@ -8,11 +8,29 @@ import { GridManager } from "../grid/grid.js";
 import { LBSolverManager } from "../lbSolver/lbSolver.js";
 import { idCounter } from "../idCounter.js";
 import { ServerConfig } from "../serverConfig.js";
+import {
+  Serializable, SNAPSHOT_VERSION, writeJsonAtomic, readJson, expect,
+} from "../base/serializable.js";
+import type { GeometryData } from "../geometry/geometry.js";
+import type { GridData } from "../grid/grid.js";
+import type { LBSolverData } from "../lbSolver/lbSolver.js";
+
+export const SNAPSHOT_FILE = "simulation.json";
+
+export interface SimulationData {
+  version: number;
+  id: number;
+  name?: string;
+  description?: string;
+  geometries: GeometryData[];
+  grids: GridData[];
+  lbSolvers: LBSolverData[];
+}
 
 const router = express.Router();
 
 
-export class Simulation
+export class Simulation implements Serializable<SimulationData>
 {
   private _id: number;
   private _name?: string;
@@ -41,6 +59,34 @@ export class Simulation
   get geometryManager() { return this._geometryManager; }
   get gridManager() { return this._gridManager; }
   get lbSolverManager() { return this._lbSolverManager; }
+
+  serialize(): SimulationData {
+    return {
+      version: SNAPSHOT_VERSION,
+      id: this._id,
+      ...(this._name !== undefined ? { name: this._name } : {}),
+      ...(this._description !== undefined ? { description: this._description } : {}),
+      geometries: this._geometryManager.serialize(),
+      grids: this._gridManager.serialize(),
+      lbSolvers: this._lbSolverManager.serialize(),
+    };
+  }
+
+  deserialize(data: SimulationData): void {
+    expect(data?.version === SNAPSHOT_VERSION, `unsupported version ${data?.version}`);
+    expect(data.id === this._id, `snapshot id ${data.id} does not match simulation ${this._id}`);
+    this._name = data.name;
+    this._description = data.description;
+    this._geometryManager.deserialize(data.geometries);
+    this._gridManager.deserialize(data.grids);
+    this._lbSolverManager.deserialize(data.lbSolvers);
+  }
+
+  get snapshotPath() { return path.join(this._privateFolder, SNAPSHOT_FILE); }
+
+  save(): void {
+    writeJsonAtomic(this.snapshotPath, this.serialize());
+  }
 }
 
 class SimulationManager
@@ -61,6 +107,29 @@ class SimulationManager
     const simulation = new Simulation(id, privateFolder, name, description);
     this._simulations.set(id, simulation);
     return simulation;
+  }
+
+  /** Restores every simulation that has a snapshot under the workdir. Call once at startup. */
+  loadAll(): void {
+    const root = path.join(ServerConfig.workdir, this._privateFolder);
+    if (!existsSync(root)) return;
+
+    for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+      const id = Number(entry.name);
+      if (!entry.isDirectory() || !Number.isInteger(id) || id <= 0) continue;
+
+      try {
+        const data = readJson<any>(path.join(root, entry.name, SNAPSHOT_FILE));
+        if (!data) continue;
+        const simulation = this.createSimulation(id, data.name, data.description);
+        simulation.deserialize(data);
+        console.log(`Restored simulation ${id} from snapshot`);
+      } catch (err: any) {
+        this._simulations.delete(id);
+        console.error(`Failed to restore simulation ${id}: ${err.message}`);
+      }
+    }
+    idCounter.sync("simulation", [...this._simulations.keys()]);
   }
 
   getSimulation(id: number): Simulation | undefined {
