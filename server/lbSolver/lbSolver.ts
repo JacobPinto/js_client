@@ -182,7 +182,7 @@ class LBSolver {
 export class LBSolverManager {
   private _binaryName: string = "Talos";
   private _parentFolder: string;
-  private _privateSolverFolder: string = "Lbm";
+  private _privateSolverFolder: string = "lb";
   // TBD: This is unfortunately duplicated between here and the LBSolver class
   private _binaryInputFile: string = "input.json";
   private _binaryOutputPrefix: string = "solution";

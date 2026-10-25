@@ -10,7 +10,7 @@ const router = express.Router();
 const upload = multer({ dest: "uploads/" });
 
 
-class GeometryInfo {
+class Geometry {
   private _id: number;
   private _createdAt: Date;
   private _privateFolder: string;
@@ -32,24 +32,12 @@ class GeometryInfo {
   get createdAt(): Date {
     return this._createdAt;
   }
-
-  toJSON() {
-    return {
-      id: this._id,
-      private_folder: `./${this._privateFolder}`
-    };
-  }
-
-  write() {
-    jsonWriter.postMessage({ type: "arrayMerge", arrayKey: "geometry", idField: "id",
-                            id: this._id, data: this.toJSON(), filePath: this._privateFolder });
-  }
 }
 
 export class GeometryManager {
   private _parentFolder: string;
-  private _privateFolder: string = "Geometry";
-  private _geometries: Map<number, GeometryInfo> = new Map();
+  private _privateFolder: string = "geometry";
+  private _geometries: Map<number, Geometry> = new Map();
 
   constructor(parentFolder: string) {
     this._parentFolder = parentFolder;
@@ -62,7 +50,7 @@ export class GeometryManager {
   createGeometry(id: number) {
     const privateFolder = path.join(this._parentFolder, this._privateFolder, id.toString());
 
-    const geometry = new GeometryInfo(id, privateFolder);
+    const geometry = new Geometry(id, privateFolder);
     this._geometries.set(geometry.id, geometry);
 
     if (!fs.existsSync(privateFolder)) {
@@ -125,19 +113,15 @@ router.post("/:id/loadfile", upload.single("file"), (req: any, res) => {
     const id = Number(req.params.id);
     const geometry = req.simulation.geometryManager.getGeometry(id);
     if (!geometry) {
-      return res.status(404).json({
-        error: "Geometry not found"
-      });
+      return res.status(404).json({error: "Geometry not found"});
     }
 
     if (!req.file) {
-      return res.status(400).json({
-        error: "No file uploaded"
-      });
+      return res.status(400).json({error: "No file was uploaded"});
     }
 
     const geometryFolder = geometry.privateFolder
-    const finalPath = path.join(geometryFolder,req.file.originalname);
+    const finalPath = path.join(geometryFolder, req.file.originalname);
 
     fs.copyFileSync(req.file.path, finalPath);
     fs.unlinkSync(req.file.path);
@@ -149,9 +133,7 @@ router.post("/:id/loadfile", upload.single("file"), (req: any, res) => {
   } catch (err: any) {
     console.error(err);
 
-    res.status(500).json({
-        error: err.message
-      });
+    res.status(500).json({error: err.message});
   }
 });
 

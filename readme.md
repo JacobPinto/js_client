@@ -33,6 +33,19 @@
 6. Since most server operation are asynchronous, there must be a way for the client to find the state of the async operations. This is needed to update the tree-view as well as to monitor the 
 operations (in case of crash). This can be done by a polling mechanism where the client will repeatedly poll the server to query the status of active programs. ---
 
+CSO Definitions
+// Client server/sided object.
+// 1.every CSO has a id.
+// 2.all the members of the cso are private expect constructor and getter. to control the state of the CSO tightly
+// 2.a the state of the CSO is mostly controlled by the endpoints.
+// 3. every CSO on the server side needs to be owned by a manager object.
+// Client side
+// communication interface between GUi and server
+// it must contain an unique id which matches the server side
+
+
+
+
 
 git checkout -b branch_muziba origin/master
 git checkout -b branch_jacob origin/master

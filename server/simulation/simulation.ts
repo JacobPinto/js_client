@@ -45,7 +45,7 @@ export class Simulation
 
 class SimulationManager
 {
-  private _privateFolder: string = "Simulation";
+  private _privateFolder: string = "simulation";
   private _simulations: Map<number, Simulation> = new Map();
 
   createSimulation(id: number, name?: string, description?: string): Simulation {
@@ -71,9 +71,8 @@ class SimulationManager
     const simulation = this._simulations.get(id);
     if (!simulation) return false;
 
-    const privateFolder = simulation.privateFolder;
-    if (existsSync(privateFolder)) {
-      fs.rmSync(privateFolder, { recursive: true, force: true });
+    if (existsSync(simulation.privateFolder)) {
+      fs.rmSync(simulation.privateFolder, { recursive: true, force: true });
     }
 
     return this._simulations.delete(id);
