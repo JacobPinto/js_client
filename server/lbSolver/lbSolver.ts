@@ -6,34 +6,11 @@ import path from "path";
 import { idCounter } from "../idCounter.js";
 import { toVector } from "../utils.js";
 import { ServerConfig } from "../serverConfig.js";
+import { BoundaryConditionBase, BoundaryType, BoundaryConditionFactory } from "./boundaryConditions.js";
+import { InitialConditions } from "./initialConditions.js";
 
 const router = express.Router();
 
-
-// all enums and classes will be in lb solver and private
-export enum BoundaryType {
-  ConstantVelocityWall = "constant_velocity_wall",
-  bounceBack = "bounce_back",
-}
-
-// Class for Initial Conditions
-class InitialConditions {
-  private _velocity: number;
-  private _viscosity: number;
-
-  constructor(velocity: number, viscosity: number) {
-    this._velocity = velocity;
-    this._viscosity = viscosity;
-  }
-
-  get velocity() {
-    return this._velocity;
-  }
-
-  get viscosity() {
-    return this._viscosity;
-  }
-}
 
 // class for Run
 class Run {
@@ -47,68 +24,6 @@ class Run {
   }
 }
 
-// Base Class for Boundary Conditions
-class BoundaryConditionBase  {
-  private _bcId: number;
-  private _type: BoundaryType;
-  private _data?: number[];
-  private _norm: number[];
-
-  constructor( bcId: number, bctype: BoundaryType, data: number[] | undefined, norm: number[] ) {
-    this._bcId = bcId;
-    this._type = bctype;
-    this._data = data;
-    this._norm = norm;
-  }
-
-  get bcId() {
-    return this._bcId;
-  }
-
-  get type() {
-    return this._type;
-  }
-
-  get data() {
-    return this._data;
-  }
-
-  get norm() {
-    return this._norm;
-  }
-}
-
-
-class ConstantVelocityWall extends BoundaryConditionBase {
-
-  constructor(bcId: number, data: number[] | undefined, norm: number[]) {
-    super(bcId, BoundaryType.ConstantVelocityWall, data, norm);
-  }
-}
-
-
-class BounceBack extends BoundaryConditionBase {
-  constructor(bcId: number, norm: number[]) {
-    super(bcId, BoundaryType.bounceBack, undefined, norm);
-  }
-}
-
-
-class BoundaryConditionFactory {
-
-  static create( type: BoundaryType, bcId: number, data?: number[], norm: number[] = [0] ): BoundaryConditionBase {
-    switch (type) {
-      case BoundaryType.ConstantVelocityWall:
-        return new ConstantVelocityWall(bcId, data, norm);
-
-      case BoundaryType.bounceBack:
-        return new BounceBack(bcId, norm);
-
-      default:
-        throw new Error(`Unsupported Boundary Type: ${type}`);
-    }
-  }
-}
 
 class LBSolver {
 
