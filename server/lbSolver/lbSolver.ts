@@ -3,7 +3,7 @@ import fs, { existsSync, mkdirSync } from "fs";
 import { spawn } from "child_process";
 import path from "path";
 
-import { idCounter } from "../idCounter.js";
+import { IdCounter } from "../idCounter.js";
 import { toVector } from "../utils.js";
 import { ServerConfig } from "../serverConfig.js";
 import { BoundaryConditionBase, BoundaryType, BoundaryConditionFactory, BoundaryConditionData } from "./boundaryConditions.js";
@@ -136,6 +136,8 @@ export class LBSolverManager implements Serializable<LBSolverData[]> {
   private _binaryOutputPrefix: string = "solution";
   private _binaryArgs: string[] = [];
   private _solvers: Map<number, LBSolver> = new Map();
+  // Ids are scoped to this manager, so every simulation numbers its solvers and boundary conditions from 1
+  readonly ids = new IdCounter();
 
   constructor(parentFolder : string) {
     this._parentFolder = parentFolder;
@@ -184,8 +186,8 @@ export class LBSolverManager implements Serializable<LBSolverData[]> {
       this.createSolver(s.id);
       this._solvers.get(s.id)!.restore(s);
     }
-    idCounter.sync("lb_solver", [...this._solvers.keys()]);
-    idCounter.sync("boundaryCondition", data.flatMap((s) => s.boundaryConditions.map((b) => b.id)));
+    this.ids.sync("lb_solver", [...this._solvers.keys()]);
+    this.ids.sync("boundaryCondition", data.flatMap((s) => s.boundaryConditions.map((b) => b.id)));
   }
 
   launchSolver(id: number) {
@@ -226,7 +228,7 @@ export class LBSolverManager implements Serializable<LBSolverData[]> {
  */
 router.post("/", (req, res) => {
   try {
-    const lbId = idCounter.next("lb_solver");
+    const lbId = req.simulation.lbSolverManager.ids.next("lb_solver");
     req.simulation.lbSolverManager.createSolver(lbId);
     const solver = req.simulation.lbSolverManager.getSolver(lbId);
 
@@ -279,7 +281,7 @@ router.post("/:lbId/boundary_condition", (req, res) => {
   const { type } = req.body;
   const data = req.body.data ? toVector(req.body.data) : undefined;
   const norm = req.body.norm ? toVector(req.body.norm) : [0];
-  const bcId = idCounter.next("boundaryCondition");
+  const bcId = req.simulation.lbSolverManager.ids.next("boundaryCondition");
   const bc = BoundaryConditionFactory.create(type, bcId, data, norm);
 
   solver.addBoundaryCondition(bc);

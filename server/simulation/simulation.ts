@@ -6,7 +6,7 @@ import type { Request, Response, NextFunction } from "express";
 import { GeometryManager } from "../geometry/geometry.js";
 import { GridManager } from "../grid/grid.js";
 import { LBSolverManager } from "../lbSolver/lbSolver.js";
-import { idCounter } from "../idCounter.js";
+import { IdCounter } from "../idCounter.js";
 import { ServerConfig } from "../serverConfig.js";
 import {
   Serializable, SNAPSHOT_VERSION, writeJsonAtomic, readJson, expect,
@@ -93,6 +93,7 @@ class SimulationManager
 {
   private _privateFolder: string = "simulation";
   private _simulations: Map<number, Simulation> = new Map();
+  readonly ids = new IdCounter();
 
   createSimulation(id: number, name?: string, description?: string): Simulation {
 
@@ -129,7 +130,7 @@ class SimulationManager
         console.error(`Failed to restore simulation ${id}: ${err.message}`);
       }
     }
-    idCounter.sync("simulation", [...this._simulations.keys()]);
+    this.ids.sync("simulation", [...this._simulations.keys()]);
   }
 
   getSimulation(id: number): Simulation | undefined {
@@ -179,7 +180,7 @@ export function resolveSimulation(req: Request, res: Response, next: NextFunctio
 // undefined. This a phantom resource is created on the disk. We need to avoid creating any folders until
 // we have validated the input.
 router.post("/", (req, res) => {
-  const id = idCounter.next("simulation");
+  const id = simulationManager.ids.next("simulation");
   const { name, description } = req.body;
   const simulation = simulationManager.createSimulation(id, name, description);
   res.status(201).json( {success: true, message: "Simulation created successfully", id: id} );

@@ -3,7 +3,7 @@ import fs, { existsSync, mkdirSync } from "fs";
 import path from "path";
 
 import { Block, BlockData } from "./block.js";
-import { idCounter } from "../idCounter.js";
+import { IdCounter } from "../idCounter.js";
 import { Serializable, expect } from "../base/serializable.js";
 
 export interface GridData {
@@ -62,6 +62,8 @@ export class GridManager implements Serializable<GridData[]> {
   private _parentFolder: string;
   private _privateFolder: string = "grid";
   private _grids: Map<number, CartesianGrid> = new Map();
+  // Ids are scoped to this manager, so every simulation numbers its grids and blocks from 1
+  readonly ids = new IdCounter();
 
   constructor(parentFolder: string) {
     this._parentFolder = parentFolder;
@@ -110,8 +112,8 @@ export class GridManager implements Serializable<GridData[]> {
       restored.set(g.id, grid);
     }
     this._grids = restored;
-    idCounter.sync("grid", [...restored.keys()]);
-    idCounter.sync("block", data.flatMap((g) => g.blocks.map((b) => b.id)));
+    this.ids.sync("grid", [...restored.keys()]);
+    this.ids.sync("block", data.flatMap((g) => g.blocks.map((b) => b.id)));
   }
 }
 
@@ -126,7 +128,7 @@ export class GridManager implements Serializable<GridData[]> {
  */
 router.post("/", (req, res) => {
   try {
-    const gridId = idCounter.next("grid");
+    const gridId = req.simulation.gridManager.ids.next("grid");
     req.simulation.gridManager.createGrid(gridId);
     const grid = req.simulation.gridManager.getGrid(gridId);
     if (!grid) {
@@ -152,7 +154,7 @@ router.post("/:gridId/block", (req, res) => {
       return res.status(404).json({ error: "Grid not found" });
     }
 
-    const blockId = idCounter.next("block");
+    const blockId = req.simulation.gridManager.ids.next("block");
     const { nbPoints, startCoords, endCoords } = req.body;
 
     const block = new Block(blockId, nbPoints, startCoords, endCoords);

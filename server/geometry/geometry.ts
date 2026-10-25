@@ -3,7 +3,7 @@ import multer from "multer";
 import fs from "fs";
 import path from "path";
 
-import { idCounter } from "../idCounter.js";
+import { IdCounter } from "../idCounter.js";
 import { Serializable, expect } from "../base/serializable.js";
 
 export interface GeometryData {
@@ -62,6 +62,8 @@ export class GeometryManager implements Serializable<GeometryData[]> {
   private _parentFolder: string;
   private _privateFolder: string = "geometry";
   private _geometries: Map<number, Geometry> = new Map();
+  // Ids are scoped to this manager, so every simulation numbers its geometries and files from 1
+  readonly ids = new IdCounter();
 
   constructor(parentFolder: string) {
     this._parentFolder = parentFolder;
@@ -126,8 +128,8 @@ export class GeometryManager implements Serializable<GeometryData[]> {
         geometry.addFile(f.id, path.basename(f.name));
       }
     }
-    idCounter.sync("geometry", [...this._geometries.keys()]);
-    idCounter.sync("file", data.flatMap((g) => g.files.map((f) => f.id)));
+    this.ids.sync("geometry", [...this._geometries.keys()]);
+    this.ids.sync("file", data.flatMap((g) => g.files.map((f) => f.id)));
   }
 }
 
@@ -138,7 +140,7 @@ export class GeometryManager implements Serializable<GeometryData[]> {
 // Create a geometry
 router.post("/", (req, res) => {
   try {
-    const geometryId = idCounter.next("geometry");
+    const geometryId = req.simulation.geometryManager.ids.next("geometry");
     req.simulation.geometryManager.createGeometry(geometryId);
     const geometry = req.simulation.geometryManager.getGeometry(geometryId);
 
@@ -171,7 +173,7 @@ router.post("/:id/loadfile", upload.single("file"), (req: any, res) => {
     fs.copyFileSync(req.file.path, finalPath);
     fs.unlinkSync(req.file.path);
 
-    const fileId = idCounter.next("file");
+    const fileId = req.simulation.geometryManager.ids.next("file");
     geometry.addFile(fileId, req.file.originalname);
 
     console.log(`[Geometry] Loaded ${req.file.originalname} (id=${id})`);
