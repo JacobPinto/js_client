@@ -1,6 +1,6 @@
 type CSOType = "simulation" | 
                "grid"       | 
-               "lb_solver"  | 
+               "lbSolver"  | 
                "boundaryCondition" | 
                "block"      |
                "file"       |

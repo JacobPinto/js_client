@@ -186,7 +186,7 @@ export class LBSolverManager implements Serializable<LBSolverData[]> {
       this.createSolver(s.id);
       this._solvers.get(s.id)!.restore(s);
     }
-    this.ids.sync("lb_solver", [...this._solvers.keys()]);
+    this.ids.sync("lbSolver", [...this._solvers.keys()]);
     this.ids.sync("boundaryCondition", data.flatMap((s) => s.boundaryConditions.map((b) => b.id)));
   }
 
@@ -224,11 +224,11 @@ export class LBSolverManager implements Serializable<LBSolverData[]> {
 /**
  * Create a solver:
  * Example curl request:
- * curl -X POST http://localhost:4000/simulation/1/lb_solver
+ * curl -X POST http://localhost:4000/simulation/1/lbSolver
  */
 router.post("/", (req, res) => {
   try {
-    const lbId = req.simulation.lbSolverManager.ids.next("lb_solver");
+    const lbId = req.simulation.lbSolverManager.ids.next("lbSolver");
     req.simulation.lbSolverManager.createSolver(lbId);
     const solver = req.simulation.lbSolverManager.getSolver(lbId);
 

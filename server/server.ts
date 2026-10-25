@@ -85,7 +85,7 @@ app.use("/simulation", simulationRouter);
  */
 app.use("/simulation/:simId/geometry", resolveSimulation, geometryRouter);
 app.use("/simulation/:simId/grid", resolveSimulation, gridRouter);
-app.use("/simulation/:simId/lb_solver", resolveSimulation, LBSolverRouter);
+app.use("/simulation/:simId/lbSolver", resolveSimulation, LBSolverRouter);
 app.use("/camera", cameraRouter);
 
 // ============ Camera Rendering Pipeline Endpoints ============

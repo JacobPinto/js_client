@@ -348,7 +348,7 @@ export class ControllerSimEngine {
 
       const lbresult = await serverRequest({
         method: "POST",
-        endpoint: `/lb_solver`,
+        endpoint: `/lbSolver`,
         body: {},
       });
 
@@ -373,7 +373,7 @@ export class ControllerSimEngine {
 
       await serverRequest({
         method: "POST",
-        endpoint: `/lb_solver/${lbId}/eqn_str`,
+        endpoint: `/lbSolver/${lbId}/eqn_str`,
         body: { eqn_str: this._model.eqn_str.getData() },
       });
 
@@ -395,7 +395,7 @@ export class ControllerSimEngine {
 
       await serverRequest({
         method: "POST",
-        endpoint: `/lb_solver/${lbId}/initial_conditions`,
+        endpoint: `/lbSolver/${lbId}/initial_conditions`,
         body: {
           velocity: this._model.velocity.getData(),
           viscosity: this._model.viscosity.getData(),
@@ -421,7 +421,7 @@ export class ControllerSimEngine {
 
       await serverRequest({
         method: "POST",
-        endpoint: `/lb_solver/${lbId}/boundary_condition`,
+        endpoint: `/lbSolver/${lbId}/boundary_condition`,
         body: {
           id: this._model.bcId.getData(),
           type: this._model.bcType.getData(),
@@ -448,7 +448,7 @@ export class ControllerSimEngine {
 
       await serverRequest({
         method: "POST",
-        endpoint: `/lb_solver/${lbId}/run`,
+        endpoint: `/lbSolver/${lbId}/run`,
         body: { iterationCount: this._model.run.getData() },
       });
 
