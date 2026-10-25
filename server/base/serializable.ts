@@ -14,7 +14,7 @@ export interface Serializable<T extends object = object> {
   deserialize(data: T): void;
 }
 
-export const SNAPSHOT_VERSION = 1;
+export const SERIALIZE_VERSION = 1;
 
 export function writeJsonAtomic(filePath: string, data: object): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });

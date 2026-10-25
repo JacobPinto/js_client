@@ -1,13 +1,13 @@
 import express from "express";
 import fs, { existsSync, mkdirSync } from "fs";
-import { spawn } from "child_process";
 import path from "path";
+import { EventEmitter } from "events";
 
 import { IdCounter } from "../idCounter.js";
 import { toVector } from "../utils.js";
-import { ServerConfig } from "../serverConfig.js";
 import { BoundaryConditionBase, BoundaryType, BoundaryConditionFactory, BoundaryConditionData } from "./boundaryConditions.js";
 import { InitialConditions, InitialConditionsData } from "./initialConditions.js";
+import { SolverDetails } from "./solverDetails.js";
 import { Serializable, expect } from "../base/serializable.js";
 
 export interface LBSolverData {
@@ -37,8 +37,12 @@ class Run {
 
 class LBSolver {
 
+  // solverName "LB" / solverShortName "lb" / binaryName "Talos" / binaryArgs
+  // ["solver", "lbm"] are specific to LBSolver — future solver types will
+  // construct their own SolverDetails with their own values.
+  private static readonly _solverDetails: SolverDetails = new SolverDetails("LB", "lb", "Talos", ["solver", "lbm"]);
+
   private _lbId: number;
-  private _name: string;
   private _privateFolder: string;
   private _eqnStr: string | null = null;
   private _run: Run | null = null;
@@ -47,7 +51,6 @@ class LBSolver {
 
   constructor(lbId: number, privateFolder: string) {
     this._lbId = lbId;
-    this._name = "input.json";
     this._privateFolder = privateFolder;
   }
 
@@ -57,6 +60,10 @@ class LBSolver {
 
   get privateFolder() {
     return this._privateFolder;
+  }
+
+  get solverDetails(): SolverDetails {
+    return LBSolver._solverDetails;
   }
 
   setEquation(eqn: string) {
@@ -127,19 +134,20 @@ class LBSolver {
 }
 
 
-export class LBSolverManager implements Serializable<LBSolverData[]> {
-  private _binaryName: string = "Talos";
+/** Events emitted by LBSolverManager over the lifetime of its solvers. */
+export interface LBSolverManagerEvents {
+  LBSolverManager_createSolver: [id: number];
+  LBSolver_deleteSolver: [id: number];
+}
+
+export class LBSolverManager extends EventEmitter<LBSolverManagerEvents> implements Serializable<LBSolverData[]> {
   private _parentFolder: string;
   private _privateSolverFolder: string = "lb";
-  // TBD: This is unfortunately duplicated between here and the LBSolver class
-  private _binaryInputFile: string = "input.json";
-  private _binaryOutputPrefix: string = "solution";
-  private _binaryArgs: string[] = [];
   private _solvers: Map<number, LBSolver> = new Map();
-  // Ids are scoped to this manager, so every simulation numbers its solvers and boundary conditions from 1
   readonly ids = new IdCounter();
 
   constructor(parentFolder : string) {
+    super();
     this._parentFolder = parentFolder;
   }
 
@@ -160,6 +168,8 @@ export class LBSolverManager implements Serializable<LBSolverData[]> {
     }
 
     console.log(`Created solver ${id} and its folder at ${privateSolverFolder}`);
+
+    this.emit("LBSolverManager_createSolver", id);
   }
 
   deleteSolver(id: number) {
@@ -171,7 +181,11 @@ export class LBSolverManager implements Serializable<LBSolverData[]> {
       fs.rmSync(privateSolverFolder, { recursive: true, force: true });
     }
 
-    return this._solvers.delete(id);
+    const deleted = this._solvers.delete(id);
+    if (deleted) {
+      this.emit("LBSolver_deleteSolver", id);
+    }
+    return deleted;
   }
 
   serialize(): LBSolverData[] {
@@ -188,32 +202,6 @@ export class LBSolverManager implements Serializable<LBSolverData[]> {
     }
     this.ids.sync("lbSolver", [...this._solvers.keys()]);
     this.ids.sync("boundaryCondition", data.flatMap((s) => s.boundaryConditions.map((b) => b.id)));
-  }
-
-  launchSolver(id: number) {
-    // Setup binary name
-    this._binaryArgs = [path.join(ServerConfig.binaryPath, this._binaryName)];
-
-    // First setup the positional args to get the right solver
-    this._binaryArgs.push("solver");
-    this._binaryArgs.push("lbm");
-
-    const privateSolverFolder = path.join(this._parentFolder, this._privateSolverFolder, id.toString());
-
-    // Setup input file path
-    this._binaryArgs.push("-if", path.join(privateSolverFolder, this._binaryInputFile));
-
-    // Setup output folder
-    this._binaryArgs.push("-of", privateSolverFolder);
-
-    // Setup output prefix
-    //this._binaryArgs.push("-op", this._binaryOutputPrefix);
-
-    // Launch subprocess
-    const solverProcess = spawn(this._binaryArgs[0], this._binaryArgs.slice(1), {
-      cwd: privateSolverFolder,
-      stdio: "inherit",
-    });
   }
 }
 
@@ -337,28 +325,5 @@ router.post("/:lbId/run", (req, res) => {
 
   res.json({ success: true });
 });
-
-
-router.post("/:lbId/launch", (req, res) => {
-  const solver = req.simulation.lbSolverManager.getSolver(
-    Number(req.params.lbId)
-  );
-
-  if (!solver) {
-    return res.status(404).json({
-      error: "Solver not found",
-    });
-  }
-
-  // Persist the full simulation state so it can be restored on restart
-  req.simulation.save();
-
-  // Implement the launch logic here
-  req.simulation.lbSolverManager.launchSolver(Number(req.params.lbId));
-
-  res.json({ success: true });
-});
-
-
 
 export default router;

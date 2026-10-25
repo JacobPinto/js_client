@@ -6,16 +6,16 @@ import type { Request, Response, NextFunction } from "express";
 import { GeometryManager } from "../geometry/geometry.js";
 import { GridManager } from "../grid/grid.js";
 import { LBSolverManager } from "../lbSolver/lbSolver.js";
+import { LauncherManager } from "./launch.js";
 import { IdCounter } from "../idCounter.js";
 import { ServerConfig } from "../serverConfig.js";
 import {
-  Serializable, SNAPSHOT_VERSION, writeJsonAtomic, readJson, expect,
+  Serializable, SERIALIZE_VERSION, writeJsonAtomic, readJson, expect,
 } from "../base/serializable.js";
 import type { GeometryData } from "../geometry/geometry.js";
 import type { GridData } from "../grid/grid.js";
 import type { LBSolverData } from "../lbSolver/lbSolver.js";
 
-export const SNAPSHOT_FILE = "simulation.json";
 
 export interface SimulationData {
   version: number;
@@ -35,14 +35,17 @@ export class Simulation implements Serializable<SimulationData>
   private _id: number;
   private _name?: string;
   private _description?: string;
+  private _privateFile: string;
   private _privateFolder: string;
 
   private _geometryManager: GeometryManager;
   private _gridManager: GridManager;
   private _lbSolverManager: LBSolverManager;
+  private _launcherManager: LauncherManager;
 
-  constructor(id: number, privateFolder: string, name?: string, description?: string) {
+  constructor(id: number, privateFile:string, privateFolder: string, name?: string, description?: string) {
     this._id = id;
+    this._privateFile = privateFile;
     this._privateFolder = privateFolder;
     this._name = name;
     this._description = description;
@@ -50,6 +53,29 @@ export class Simulation implements Serializable<SimulationData>
     this._geometryManager = new GeometryManager(privateFolder);
     this._gridManager = new GridManager(privateFolder);
     this._lbSolverManager = new LBSolverManager(privateFolder);
+    this._launcherManager = new LauncherManager();
+
+    this._registerLBSolverLifecycleHooks();
+  }
+
+  /**
+   * Piggybacks on LBSolverManager's lifecycle events so that every lbSolver
+   * (whether created via the HTTP route or restored via deserialize) gets a
+   * matching Launcher, and loses it again when the solver is deleted.
+   */
+  private _registerLBSolverLifecycleHooks(): void {
+    this._lbSolverManager.on("LBSolverManager_createSolver", (lbId) => {
+      const solver = this._lbSolverManager.getSolver(lbId);
+      if (!solver) return;
+
+      // Create a launcher and setup its params
+      this._launcherManager.createLauncher(lbId, solver.solverDetails.binaryName);
+      this._launcherManager.getLauncher(lbId)?.appendPositionalArgs(solver.solverDetails.binaryArgs);
+    });
+
+    this._lbSolverManager.on("LBSolver_deleteSolver", (lbId) => {
+      this._launcherManager.deleteLauncher(lbId);
+    });
   }
 
   get id() { return this._id; }
@@ -59,10 +85,11 @@ export class Simulation implements Serializable<SimulationData>
   get geometryManager() { return this._geometryManager; }
   get gridManager() { return this._gridManager; }
   get lbSolverManager() { return this._lbSolverManager; }
+  get launcherManager() { return this._launcherManager; }
 
   serialize(): SimulationData {
     return {
-      version: SNAPSHOT_VERSION,
+      version: SERIALIZE_VERSION,
       id: this._id,
       ...(this._name !== undefined ? { name: this._name } : {}),
       ...(this._description !== undefined ? { description: this._description } : {}),
@@ -73,7 +100,7 @@ export class Simulation implements Serializable<SimulationData>
   }
 
   deserialize(data: SimulationData): void {
-    expect(data?.version === SNAPSHOT_VERSION, `unsupported version ${data?.version}`);
+    expect(data?.version === SERIALIZE_VERSION, `unsupported version ${data?.version}`);
     expect(data.id === this._id, `snapshot id ${data.id} does not match simulation ${this._id}`);
     this._name = data.name;
     this._description = data.description;
@@ -82,7 +109,7 @@ export class Simulation implements Serializable<SimulationData>
     this._lbSolverManager.deserialize(data.lbSolvers);
   }
 
-  get snapshotPath() { return path.join(this._privateFolder, SNAPSHOT_FILE); }
+  get snapshotPath() { return path.join(this._privateFolder, this._privateFile); }
 
   save(): void {
     writeJsonAtomic(this.snapshotPath, this.serialize());
@@ -92,6 +119,7 @@ export class Simulation implements Serializable<SimulationData>
 class SimulationManager
 {
   private _privateFolder: string = "simulation";
+  private _privateFile: string = "simulation.json";
   private _simulations: Map<number, Simulation> = new Map();
   readonly ids = new IdCounter();
 
@@ -105,7 +133,7 @@ class SimulationManager
 
     console.log(`Created simulation ${id} and its folder at ${privateFolder}`);
 
-    const simulation = new Simulation(id, privateFolder, name, description);
+    const simulation = new Simulation(id, this._privateFile, privateFolder, name, description);
     this._simulations.set(id, simulation);
     return simulation;
   }
@@ -120,7 +148,7 @@ class SimulationManager
       if (!entry.isDirectory() || !Number.isInteger(id) || id <= 0) continue;
 
       try {
-        const data = readJson<any>(path.join(root, entry.name, SNAPSHOT_FILE));
+        const data = readJson<any>(path.join(root, entry.name, this._privateFile));
         if (!data) continue;
         const simulation = this.createSimulation(id, data.name, data.description);
         simulation.deserialize(data);
@@ -211,5 +239,58 @@ router.delete("/:id", (req, res) => {
   simulationManager.deleteSimulation(Number(id));
   res.status(200).json({ message: "Simulation deleted successfully" });
 });
+
+
+/**
+ * Save Simulation State
+ * Example curl cmd:
+ * curl -X POST http://localhost:4000/simulation/<sim id>/save
+ */
+router.post("/:id/save", (req, res) => {
+  const { id } = req.params;
+  const simulation = simulationManager.getSimulation(Number(id));
+  if (!simulation) {
+    return res.status(404).json({ message: "Simulation not found" });
+  }
+
+  simulation.save();
+  res.status(200).json({ message: "Simulation state saved successfully" });
+});
+
+
+/**
+ * Launch Simulation
+ * Example curl cmd:
+ * curl -X POST http://localhost:4000/simulation/<sim id>/launch
+ */
+router.post("/:id/launch", (req, res) => {
+  const { id } = req.params;
+  const simulation = simulationManager.getSimulation(Number(id));
+  if (!simulation) {
+    return res.status(404).json({ message: "Simulation not found" });
+  }
+  
+  // Persist the full simulation state so it can be restored on restart
+  //simulation.save();
+
+  // Implement the launch logic here
+  const launchers = simulation.launcherManager.getLaunchers();
+  for (const [lbId, launcher] of launchers) {
+    const solver = simulation.lbSolverManager.getSolver(lbId);
+    if (!solver) {
+      console.warn(`Skipping launch for lbId ${lbId}: solver not found`);
+      continue;
+    }
+
+    launcher.inputFile = simulation.snapshotPath;
+    launcher.outputFolder = simulation.privateFolder;
+    launcher.outputFilePrefix = path.join("solution" + "_" + solver.solverDetails.solverShortName + lbId.toString());
+
+    launcher.launch(true);
+  }
+
+  res.json({ success: true });
+});
+
 
 export default router;
