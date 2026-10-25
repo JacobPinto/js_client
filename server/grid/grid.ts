@@ -123,9 +123,9 @@ router.post("/:gridId/block", (req, res) => {
     }
 
     const blockId = idCounter.next("block");
-    const { nb_points, start_coords, end_coords } = req.body;
+    const { nbPoints, startCoords, endCoords } = req.body;
 
-    const block = new Block(blockId, nb_points, start_coords, end_coords);
+    const block = new Block(blockId, nbPoints, startCoords, endCoords);
     grid.addBlock(block);
 
     res.json({ success: true, message: "Block created successfully", blockId });
