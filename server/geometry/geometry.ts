@@ -13,6 +13,7 @@ class Geometry {
   private _id: number;
   private _createdAt: Date;
   private _privateFolder: string;
+  private _files: Map<number, string> = new Map();
 
   constructor(id: number, privateFolder: string) {
     this._id = id;
@@ -30,6 +31,14 @@ class Geometry {
 
   get createdAt(): Date {
     return this._createdAt;
+  }
+
+  get files(): Map<number, string> {
+    return this._files;
+  }
+
+  addFile(id: number, fileName: string) {
+    this._files.set(id, fileName);
   }
 }
 
@@ -125,9 +134,12 @@ router.post("/:id/loadfile", upload.single("file"), (req: any, res) => {
     fs.copyFileSync(req.file.path, finalPath);
     fs.unlinkSync(req.file.path);
 
+    const fileId = idCounter.next("file");
+    geometry.addFile(fileId, req.file.originalname);
+
     console.log(`[Geometry] Loaded ${req.file.originalname} (id=${id})`);
 
-    res.json({success: true, id, geometryName: req.file.originalname});
+    res.json({success: true, id, fileId, geometryName: req.file.originalname});
 
   } catch (err: any) {
     console.error(err);

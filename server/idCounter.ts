@@ -2,7 +2,8 @@ type CSOType = "simulation" |
                "grid"       | 
                "lb_solver"  | 
                "boundaryCondition" | 
-               "block" | 
+               "block"      |
+               "file"       |
                "geometry" ; // bcis should in lbsolver
 
 class IdCounter {
