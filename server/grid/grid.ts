@@ -2,33 +2,10 @@ import express from "express";
 import fs, { existsSync, mkdirSync } from "fs";
 import path from "path";
 
+import { Block } from "./block.js";
 import { idCounter } from "../idCounter.js";
 
 const router = express.Router();
-
-
-class Block {
-  private _id: number;
-  private _nbPoints: number[];
-  private _startCoords: number[];
-  private _endCoords: number[];
-
-  constructor(
-    blockId: number,
-    nb_points: number[],
-    start_coords: number[],
-    end_coords: number[]
-  ) {
-    this._id = blockId;
-    this._nbPoints = nb_points;
-    this._startCoords = start_coords;
-    this._endCoords = end_coords;
-  }
-
-  get id() {
-    return this._id;
-  }
-}
 
 
 // Cartesia Grid is a collection of blocks.

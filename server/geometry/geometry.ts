@@ -4,7 +4,6 @@ import fs from "fs";
 import path from "path";
 
 import { idCounter } from "../idCounter.js";
-import jsonWriter from "../base/jsonWriter.js";
 
 const router = express.Router();
 const upload = multer({ dest: "uploads/" });
