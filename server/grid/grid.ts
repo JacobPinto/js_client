@@ -54,6 +54,10 @@ class CartesianGrid {
     return this._blocks;
   }
 
+  get blockCount() {
+    return this._blocks.size;
+  }
+
   addBlock(block: Block) {
     if (this._blocks.has(block.id)) {
       throw new Error("Block ID already exists");
@@ -108,7 +112,11 @@ export class GridManager {
 // Routes
 //-------------------------------------------------------------------------------------------------
 
-// Create Grid
+/**
+ * Create Grid
+ * Example curl cmd:
+ * curl -X POST http://localhost:4000/simulation/<sim id>/grid
+ */
 router.post("/", (req, res) => {
   try {
     const gridId = idCounter.next("grid");
@@ -118,13 +126,17 @@ router.post("/", (req, res) => {
       throw new Error("Failed to create grid");
     }
 
-    res.json({ success: true, gridId, grid });
+    res.json({ success: true, message: "Grid created successfully", gridId });
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
 });
 
-// Create Block
+/**
+ * Create Block
+ * Example curl cmd:
+ * curl -X POST http://localhost:4000/simulation/<sim id>/grid/<grid id>/block -H "Content-Type: application/json" -d '{"nb_points": [10,10], "start_coords": [0,0], "end_coords": [1,1]}'
+ */
 router.post("/:gridId/block", (req, res) => {
   try {
     const gridId = Number(req.params.gridId);
@@ -139,13 +151,33 @@ router.post("/:gridId/block", (req, res) => {
     const block = new Block(blockId, nb_points, start_coords, end_coords);
     grid.addBlock(block);
 
-    res.json({ success: true, blockId, block });
+    res.json({ success: true, message: "Block created successfully", blockId });
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
 });
 
-// Delete Block
+/**
+ * Get Number of Blocks in a Grid
+ * Example curl cmd:
+ * curl -X GET http://localhost:4000/simulation/<sim id>/grid/<grid id>/numberOfBlocks
+ */
+router.get("/:gridId/numberOfBlocks", (req, res) => {
+  const gridId = Number(req.params.gridId);
+  const grid = req.simulation.gridManager.getGrid(gridId);
+  if (!grid) {
+    return res.status(404).json({ error: "Grid not found" });
+  }
+
+  const numberOfBlocks = grid.blockCount;
+  res.json({ success: true, numberOfBlocks });
+});
+
+/**
+ * Delete Block
+ * Example curl cmd:
+ * curl -X DELETE http://localhost:4000/simulation/<sim id>/grid/<grid id>/block/<block id>
+ */
 router.delete("/:gridId/block/:blockId", (req, res) => {
   const gridId = Number(req.params.gridId);
   const blockId = Number(req.params.blockId);
@@ -163,7 +195,11 @@ router.delete("/:gridId/block/:blockId", (req, res) => {
   res.json({ success: true, message: "Block deleted successfully", blockId });
 });
 
-// Delete Grid
+/**
+ * Delete Grid
+ * Example curl cmd:
+ * curl -X DELETE http://localhost:4000/simulation/<sim id>/grid/<grid id>
+ */
 router.delete("/:gridId", (req, res) => {
   const gridId = Number(req.params.gridId);
   const deleted = req.simulation.gridManager.deleteGrid(gridId);

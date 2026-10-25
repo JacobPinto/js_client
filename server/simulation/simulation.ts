@@ -101,10 +101,14 @@ export function resolveSimulation(req: Request, res: Response, next: NextFunctio
 //-------------------------------------------------------------------------------------------------
 
 /** 
- * Create Simulation:
- * Example curl cmd: 
+ * Create Simulation
+ * Example curl cmd:
  * curl -X POST http://localhost:4000/simulation -H "Content-Type: application/json" -d '{"name": "Test Simulation", "description": "This is a test simulation"}'
  */
+// BUG: if I send a request like this curl -X POST http://localhost:4000/simulation then the simulation
+// folder is created but the simulation object is not fully created because name and description are
+// undefined. This a phantom resource is created on the disk. We need to avoid creating any folders until
+// we have validated the input.
 router.post("/", (req, res) => {
   const id = idCounter.next("simulation");
   const { name, description } = req.body;
@@ -123,7 +127,11 @@ router.get("/:id", (req, res) => {
   }
 });
 
-// Delete Simulation
+/**
+ * Delete Simulation
+ * Example curl cmd:
+ * curl -X DELETE http://localhost:4000/simulation/<sim id>
+ */
 router.delete("/:id", (req, res) => {
   const { id } = req.params;
   const simulation = simulationManager.getSimulation(Number(id));
