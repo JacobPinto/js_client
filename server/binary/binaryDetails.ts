@@ -1,16 +1,16 @@
 /**
  * Immutable launch configuration describing which binary and positional
  * arguments a solver run needs. Exposes only getters so that once a
- * SolverDetails instance is constructed, its configuration cannot be
+ * BinaryDetails instance is constructed, its configuration cannot be
  * mutated by anything holding a reference to it.
  *
  * This class is intentionally generic — it does not hardcode any specific
  * solver's binary name or arguments. Each solver type (e.g. LBSolver) is
- * responsible for constructing its own SolverDetails with the values that
+ * responsible for constructing its own BinaryDetails with the values that
  * apply to it, so future solver types can supply their own binaries and
  * arguments without touching this file.
  */
-export class SolverDetails {
+export class BinaryDetails {
   private readonly _solverName: string;
   private readonly _solverShortName: string;
   private readonly _binaryName: string;

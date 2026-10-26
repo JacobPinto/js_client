@@ -11,7 +11,7 @@ import { ServerConfig } from './serverConfig.js';
 import geometryRouter from './geometry/geometry.js';
 import projectRouter from './project.js';
 import gridRouter from './grid/grid.js';
-import cameraRouter from './camera/camera.js';
+import cameraRouter, { cameraManager } from './camera/camera.js';
 import LBSolverRouter from './lbSolver/lbSolver.js';
 import simulationRouter, { resolveSimulation, simulationManager } from './simulation/simulation.js';
 //import { startGrpcServer } from './grpc/grpcServer.js';
@@ -94,11 +94,7 @@ app.use("/camera", cameraRouter);
 // 2. Server receives camera state and writes camera.json (Step 2)
 // 3. Server render engine reads camera.json and generates output.jpeg
 // 4. Client fetches output.jpeg with 80ms refresh rate (Step 3)
-
-// #TBD
-// camera endpoint should be treated like a class (for eg grid and lbsolver)
-// serve output.jpeg to be served on client.
-
+// Cameras are keyed by id and managed the same way as Grid/LBSolver (see camera/camera.ts).
 
 // GET endpoint for test.html (main app entry)
 app.get('/', (req, res) => { 
@@ -131,6 +127,10 @@ app.use("/users", userRouter);*/
 
 // Listen on port
 
+// Create and launch the default/central camera at startup. POST
+// /camera/:cameraId/launch exists separately as a backup the client can use
+// to bring the render process back up if it goes down.
+cameraManager.init();
 simulationManager.loadAll();
 
 app.listen(ServerConfig.port, () => {

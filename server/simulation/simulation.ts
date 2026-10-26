@@ -6,7 +6,7 @@ import type { Request, Response, NextFunction } from "express";
 import { GeometryManager } from "../geometry/geometry.js";
 import { GridManager } from "../grid/grid.js";
 import { LBSolverManager } from "../lbSolver/lbSolver.js";
-import { LauncherManager } from "./launch.js";
+import { BinaryLauncherManager } from "../binary/binaryLauncher.js";
 import { IdCounter } from "../idCounter.js";
 import { ServerConfig } from "../serverConfig.js";
 import {
@@ -41,7 +41,7 @@ export class Simulation implements Serializable<SimulationData>
   private _geometryManager: GeometryManager;
   private _gridManager: GridManager;
   private _lbSolverManager: LBSolverManager;
-  private _launcherManager: LauncherManager;
+  private _launcherManager: BinaryLauncherManager;
 
   constructor(id: number, privateFile:string, privateFolder: string, name?: string, description?: string) {
     this._id = id;
@@ -53,7 +53,7 @@ export class Simulation implements Serializable<SimulationData>
     this._geometryManager = new GeometryManager(privateFolder);
     this._gridManager = new GridManager(privateFolder);
     this._lbSolverManager = new LBSolverManager(privateFolder);
-    this._launcherManager = new LauncherManager();
+    this._launcherManager = new BinaryLauncherManager();
 
     this._registerLBSolverLifecycleHooks();
   }
@@ -61,7 +61,7 @@ export class Simulation implements Serializable<SimulationData>
   /**
    * Piggybacks on LBSolverManager's lifecycle events so that every lbSolver
    * (whether created via the HTTP route or restored via deserialize) gets a
-   * matching Launcher, and loses it again when the solver is deleted.
+   * matching BinaryLauncher, and loses it again when the solver is deleted.
    */
   private _registerLBSolverLifecycleHooks(): void {
     this._lbSolverManager.on("LBSolverManager_createSolver", (lbId) => {
@@ -284,7 +284,7 @@ router.post("/:id/launch", (req, res) => {
 
     launcher.inputFile = simulation.snapshotPath;
     launcher.outputFolder = simulation.privateFolder;
-    launcher.outputFilePrefix = path.join("solution" + "_" + solver.solverDetails.solverShortName + lbId.toString());
+    launcher.outputFilePrefix = "solution" + "_" + solver.solverDetails.solverShortName + lbId.toString();
 
     launcher.launch(true);
   }

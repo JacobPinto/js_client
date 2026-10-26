@@ -46,8 +46,11 @@ CSO Definitions
 
 
 
-
+TBD:
 - Cleanup response messages
 - Session based authentication
-- Account manager hooking into slurm
 - Test simulation /save and restore
+- Capture o/p after launch for display via client or failure.
+- WebGRPC to replace existing intermediate endpoints
+- C++ LBM now doesn't recognize new simulation.json file
+- Account manager hooking into slurm

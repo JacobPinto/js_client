@@ -7,7 +7,7 @@ import { IdCounter } from "../idCounter.js";
 import { toVector } from "../utils.js";
 import { BoundaryConditionBase, BoundaryType, BoundaryConditionFactory, BoundaryConditionData } from "./boundaryConditions.js";
 import { InitialConditions, InitialConditionsData } from "./initialConditions.js";
-import { SolverDetails } from "./solverDetails.js";
+import { BinaryDetails } from "../binary/binaryDetails.js";
 import { Serializable, expect } from "../base/serializable.js";
 
 export interface LBSolverData {
@@ -37,10 +37,9 @@ class Run {
 
 class LBSolver {
 
-  // solverName "LB" / solverShortName "lb" / binaryName "Talos" / binaryArgs
-  // ["solver", "lbm"] are specific to LBSolver — future solver types will
-  // construct their own SolverDetails with their own values.
-  private static readonly _solverDetails: SolverDetails = new SolverDetails("LB", "lb", "Talos", ["solver", "lbm"]);
+  // "Talos" / ["solver", "lbm"] are specific to LBSolver — future solver
+  // types will construct their own BinaryDetails with their own values.
+  private static readonly _solverDetails: BinaryDetails = new BinaryDetails("LB", "lb", "Talos", ["solver", "lbm"]);
 
   private _lbId: number;
   private _privateFolder: string;
@@ -62,7 +61,7 @@ class LBSolver {
     return this._privateFolder;
   }
 
-  get solverDetails(): SolverDetails {
+  get solverDetails(): BinaryDetails {
     return LBSolver._solverDetails;
   }
 

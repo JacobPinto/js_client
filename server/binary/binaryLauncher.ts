@@ -3,7 +3,7 @@ import path from "path";
 import { spawn } from "child_process";
 
 
-class Launcher {
+export class BinaryLauncher {
 
   private _binaryName: string;
   private _binaryArgs: string[] = [];
@@ -56,6 +56,15 @@ class Launcher {
     return outputFilePrefix === undefined ? [] : [this._flags.get("OutputFilePrefix")!, outputFilePrefix[0]];
   }
 
+  /**
+   * Whether launch() must throw if no input file was set. Overridden by
+   * subclasses (e.g. CameraLauncher) for binaries that don't take an -if
+   * argument.
+   */
+  protected get requiresInputFile(): boolean {
+    return true;
+  }
+
   launch(printCommandLine: boolean) {
 
     // Setup binary path and name
@@ -65,7 +74,7 @@ class Launcher {
     const inputFileArgs = this.inputFileArgs;
     if (inputFileArgs.length > 0) {
       this._binaryArgs.push(...inputFileArgs);
-    } else {
+    } else if (this.requiresInputFile) {
       throw new Error("Input file is required");
     }
 
@@ -95,20 +104,25 @@ class Launcher {
   }
 }
 
-export class LauncherManager
+export class BinaryLauncherManager
 {
-  private _launchers: Map<number, Launcher> = new Map();
+  protected _launchers: Map<number, BinaryLauncher> = new Map();
+
+  /** Overridden by subclasses (e.g. CameraLauncherManager) to construct a different BinaryLauncher variant. */
+  protected createLauncherInstance(binaryName: string): BinaryLauncher {
+    return new BinaryLauncher(binaryName);
+  }
 
   createLauncher(id: number, binaryName: string) {
-    const launcher = new Launcher(binaryName);
+    const launcher = this.createLauncherInstance(binaryName);
     this._launchers.set(id, launcher);
   }
 
-  getLaunchers(): Map<number, Launcher> {
+  getLaunchers(): Map<number, BinaryLauncher> {
     return this._launchers;
   }
 
-  getLauncher(id: number): Launcher | undefined {
+  getLauncher(id: number): BinaryLauncher | undefined {
     return this._launchers.get(id);
   }
 

@@ -4,6 +4,7 @@ type CSOType = "simulation" |
                "boundaryCondition" | 
                "block"      |
                "file"       |
+               "camera"     |
                "geometry" ; // bcis should in lbsolver
 
 export class IdCounter {
