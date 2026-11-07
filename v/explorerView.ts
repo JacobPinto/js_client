@@ -51,7 +51,6 @@ export class ExplorerView implements Observer {
   private _collapsed = false;
   private _selectionHandler: ((selection: ExplorerSelection) => void) | null = null;
   private _editHandler: ((target: ExplorerEditTarget) => void) | null = null;
-  private _launchHandler: ((lbId: number) => void) | null = null;
 
   private readonly EXPANDED_WIDTH = "w-[260px]";
   private readonly COLLAPSED_WIDTH = "w-10";
@@ -115,10 +114,6 @@ export class ExplorerView implements Observer {
     this._editHandler = handler;
   }
 
-  public setOnLaunch(handler: (lbId: number) => void): void {
-    this._launchHandler = handler;
-  }
-
   private getActiveToolbarData(data: unknown): unknown {
     if (!this._activeToolbar || !data || typeof data !== "object") {
       return data;
@@ -126,14 +121,14 @@ export class ExplorerView implements Observer {
 
     const state = data as Record<string, unknown>;
     if (this._activeToolbar === "Launch") {
-      const launch = state.launch;
-      if (launch && typeof launch === "object" && "Lbm" in launch) {
-        return launch.Lbm;
-      }
-      return {};
+      return state.launch ?? {};
+    }
+    if (this._activeToolbar === "Simulation") {
+      return state.simulations ?? [];
     }
 
     const stateKey: Record<string, string> = {
+      Simulation: "simulations",
       Geometry: "geometry",
       Grid: "grid",
       "LB Solver": "solvers",
@@ -302,25 +297,6 @@ export class ExplorerView implements Observer {
       label.textContent = node.key;
 
       row.appendChild(label);
-
-      if (
-        this._activeToolbar === "Launch" &&
-        depth === 1 &&
-        /^\d+$/.test(node.key)
-      ) {
-        const launchButton = document.createElement("button");
-        launchButton.type = "button";
-        launchButton.className =
-          "ml-auto mr-1 p-1 text-gray-500 hover:text-green-600 transition-colors";
-        launchButton.title = `Launch solver ${node.key}`;
-        launchButton.setAttribute("aria-label", `Launch solver ${node.key}`);
-        launchButton.innerHTML = icons.play();
-        launchButton.addEventListener("click", (event) => {
-          event.stopPropagation();
-          this._launchHandler?.(Number(node.key));
-        });
-        row.appendChild(launchButton);
-      }
 
       const editTarget = this.getEditTarget(node, context);
       if (editTarget && this._editHandler) {

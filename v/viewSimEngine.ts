@@ -485,12 +485,11 @@ export class ViewSimEngine {
       },
     );
 
-    this._simulation = new Simulation(controller, this._workbench, () => {
-      this._explorerView.setActiveToolbar("Launch");
+    this._simulation = new Simulation(controller, this._workbench, (mode) => {
+      this._explorerView.setActiveToolbar(mode);
     });
-    this._explorerView.setOnLaunch((lbId) => {
-      void controller.onClickLaunch(lbId);
-    });
+    controller.model.state.register(this._simulation);
+    this._explorerView.setActiveToolbar("Simulation");
 
     controller.setExplorerSelectionHandler(({ selection, data }) => {
       if (selection.type !== "lb_solver") {

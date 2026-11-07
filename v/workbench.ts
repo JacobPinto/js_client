@@ -17,7 +17,6 @@ export class Workbench {
 
   private _activeToolbar: Toolbar | null = null;
   private _toolbarExpanded: boolean = false;
-  private _simulationId = 0;
 
   constructor(
     name: string,
@@ -90,34 +89,6 @@ export class Workbench {
     //
     // Toolbar selector buttons
     //
-
-    const createSimulationButton = document.createElement("button");
-    createSimulationButton.type = "button";
-    createSimulationButton.className =
-      "m-2 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white shadow-sm hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
-    createSimulationButton.setAttribute("aria-label", "Create simulation");
-
-    const createIcon = document.createElement("span");
-    createIcon.textContent = "+";
-    createIcon.className = "text-2xl leading-none";
-    createIcon.setAttribute("aria-hidden", "true");
-
-    const createLabel = document.createElement("span");
-    createLabel.textContent = "New Simulation";
-    createSimulationButton.append(createIcon, createLabel);
-
-    const simulationIdLabel = document.createElement("span");
-    simulationIdLabel.className =
-      "mr-3 text-sm font-medium text-gray-600";
-    simulationIdLabel.setAttribute("aria-live", "polite");
-    simulationIdLabel.textContent = "Simulation ID: —";
-
-    createSimulationButton.addEventListener("click", () => {
-      this._simulationId += 1;
-      simulationIdLabel.textContent = `Simulation ID: ${this._simulationId}`;
-    });
-
-    this._toolbarSelector.append(createSimulationButton, simulationIdLabel);
 
     this._toolbars.forEach((toolbar) => {
       const selectorGroup = document.createElement("div");

@@ -3,7 +3,11 @@ import { SpeedUnit, AccelerationUnit } from "../m/quantities.js";
 
 import { ModelSimEngine } from "../m/modelSimEngine.js";
 import { CameraState } from "../v/canvas.js";
-import { readState, simulationEndpoint } from "../explorer/inputReader.js";
+import {
+  readState,
+  setActiveSimulationId,
+  simulationEndpoint,
+} from "../explorer/inputReader.js";
 
 /*
 interface for server requests.
@@ -69,6 +73,7 @@ async function serverRequest(config: ServerRequestConfig) {
 
 export class ControllerSimEngine {
   private _model: ModelSimEngine;
+  private _simulationId = 1;
   private _explorerSelectionHandler?: (payload: ExplorerSelectionPayload) => void;
   private _explorerEditHandler?: (payload: ExplorerEditPayload) => void;
 
@@ -87,6 +92,45 @@ export class ControllerSimEngine {
   // Getters
   public get model(): ModelSimEngine {
     return this._model;
+  }
+
+  public get simulationId(): number {
+    return this._simulationId;
+  }
+
+  public async createSimulation(): Promise<number> {
+    const result = await serverRequest({
+      method: "POST",
+      endpoint: "/simulation",
+      body: {},
+    });
+    const simulationId = Number(result?.id ?? result?.simulationId);
+    if (!Number.isInteger(simulationId) || simulationId < 1) {
+      throw new Error("Simulation creation response did not include a valid ID");
+    }
+
+    this._simulationId = simulationId;
+    setActiveSimulationId(simulationId);
+    await this.refreshState();
+    this._model.setOutputMessage(`Simulation ${simulationId} created`);
+    return simulationId;
+  }
+
+  public async selectSimulation(simulationId: number): Promise<void> {
+    if (!Number.isInteger(simulationId) || simulationId < 1) {
+      throw new Error("Invalid simulation ID");
+    }
+
+    const previousSimulationId = this._simulationId;
+    this._simulationId = simulationId;
+    setActiveSimulationId(simulationId);
+    try {
+      await this.refreshState();
+    } catch (error) {
+      this._simulationId = previousSimulationId;
+      setActiveSimulationId(previousSimulationId);
+      throw error;
+    }
   }
 
   public async refreshState(): Promise<void> {
@@ -760,16 +804,17 @@ export class ControllerSimEngine {
     }
   }
 
-  public async onClickLaunch(lbId: number): Promise<void> {
+  public async onClickLaunch(): Promise<boolean> {
     try {
       await serverRequest({
         method: "POST",
-        endpoint: simulationEndpoint(`lbsolver/${lbId}/launch`),
+        endpoint: simulationEndpoint("launch"),
         body: {},
       });
 
       await this.refreshState();
-      this._model.setOutputMessage(`Solver ${lbId} launched`);
+      this._model.setOutputMessage(`Simulation ${this._simulationId} launched`);
+      return true;
     } catch (err) {
       console.error(
         "[Controller] onClickLaunch failed:",
@@ -777,6 +822,7 @@ export class ControllerSimEngine {
       );
 
       this._model.setOutputMessage(`Launch failed: ${(err as Error).message}`);
+      return false;
     }
   }
 }

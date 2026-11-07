@@ -1,7 +1,26 @@
-const DEFAULT_SIMULATION_ID = 1;
+let activeSimulationId = 1;
 
-export function simulationEndpoint(path: string): string {
-  return `/simulation/${DEFAULT_SIMULATION_ID}/${path}`;
+export function setActiveSimulationId(simulationId: number): void {
+  activeSimulationId = simulationId;
+}
+
+export function simulationEndpoint(path: string, simulationId = activeSimulationId): string {
+  return `/simulation/${simulationId}/${path}`;
+}
+
+export async function readSimulations(): Promise<unknown> {
+  const response = await fetch("/simulation");
+
+  if (!response.ok) {
+    throw new Error(`Unable to read simulations: ${response.status}`);
+  }
+
+  const simulations: unknown = await response.json();
+  return Array.isArray(simulations)
+    ? simulations
+    : simulations && typeof simulations === "object"
+      ? [simulations]
+      : [];
 }
 
 export async function readSolversJson(): Promise<unknown> {
@@ -48,14 +67,34 @@ export async function readState(): Promise<{
   solvers: unknown;
   grid: unknown;
   geometry: unknown;
+  simulations: unknown;
+  simulation: {
+    id: number;
+    geometry: unknown;
+    cartesian_grid: unknown;
+    lb_solver: unknown;
+  };
   launch: unknown;
 }> {
-  const [solvers, grid, geometry, launch] = await Promise.all([
+  const [simulations, solvers, grid, geometry, launch] = await Promise.all([
+    readSimulations(),
     readSolversJson(),
     readGridJson(),
     readGeometryJson(),
     readLaunchDirectory(),
   ]);
 
-  return { solvers, grid, geometry, launch };
+  return {
+    simulations,
+    solvers,
+    grid,
+    geometry,
+    simulation: {
+      id: activeSimulationId,
+      geometry,
+      cartesian_grid: grid,
+      lb_solver: solvers,
+    },
+    launch,
+  };
 }
