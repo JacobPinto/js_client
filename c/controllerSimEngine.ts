@@ -611,7 +611,7 @@ export class ControllerSimEngine {
     try {
       const lbresult = await serverRequest({
         method: "POST",
-        endpoint: simulationEndpoint("lbsolver"),
+        endpoint: `/lbSolver`,
         body: {},
       });
 
@@ -638,8 +638,8 @@ export class ControllerSimEngine {
       if (lbId == null) throw new Error("lbId missing");
 
       await serverRequest({
-        method: this.solverFieldExists(lbId, "eqn_str") ? "PUT" : "POST",
-        endpoint: simulationEndpoint(`lbsolver/${lbId}/eqn_str`),
+        method: "POST",
+        endpoint: `/lbSolver/${lbId}/eqn_str`,
         body: { eqn_str: this._model.eqn_str.getData() },
       });
 
@@ -661,8 +661,8 @@ export class ControllerSimEngine {
       if (lbId == null) throw new Error("lbId missing");
 
       await serverRequest({
-        method: this.solverFieldExists(lbId, "initial_conditions") ? "PUT" : "POST",
-        endpoint: simulationEndpoint(`lbsolver/${lbId}/initial_conditions`),
+        method: "POST",
+        endpoint: `/lbSolver/${lbId}/initial_conditions`,
         body: {
           velocity: this._model.velocity.getData(),
           viscosity: this._model.viscosity.getData(),
@@ -687,26 +687,9 @@ export class ControllerSimEngine {
 
       if (lbId == null) throw new Error("lbId missing");
 
-      const state = this._model.state.getData() as Record<string, unknown> | undefined;
-      const solvers = Array.isArray(state?.solvers) ? state.solvers : [];
-      const solver = solvers.find((item) => {
-        if (!item || typeof item !== "object") return false;
-        return Number((item as Record<string, unknown>).id) === lbId;
-      }) as Record<string, unknown> | undefined;
-      const boundaryConditions = Array.isArray(solver?.boundary_conditions)
-        ? solver.boundary_conditions
-        : [];
-      // Only use the nested update route when this boundary condition exists in state.
-      const existingBoundaryCondition = typeof bcId === "number" && Number.isFinite(bcId) && boundaryConditions.some((item) => {
-        if (!item || typeof item !== "object") return false;
-        return Number((item as Record<string, unknown>).id) === bcId;
-      });
-
-      const response = await serverRequest({
-        method: existingBoundaryCondition ? "PUT" : "POST",
-        endpoint: existingBoundaryCondition
-          ? simulationEndpoint(`lbsolver/${lbId}/boundary_condition/${bcId}`)
-          : simulationEndpoint(`lbsolver/${lbId}/boundary_condition`),
+      await serverRequest({
+        method: "POST",
+        endpoint: `/lbSolver/${lbId}/boundary_condition`,
         body: {
           type: this._model.bcType.getData(),
           data: this._model.bcData.getData(),
@@ -744,8 +727,8 @@ export class ControllerSimEngine {
       if (lbId == null) throw new Error("lbId missing");
 
       await serverRequest({
-        method: this.solverFieldExists(lbId, "run") ? "PUT" : "POST",
-        endpoint: simulationEndpoint(`lbsolver/${lbId}/run`),
+        method: "POST",
+        endpoint: `/lbSolver/${lbId}/run`,
         body: { iterationCount: this._model.run.getData() },
       });
 

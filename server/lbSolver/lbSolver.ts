@@ -1,43 +1,26 @@
 import express from "express";
-import fs, { existsSync, mkdirSync, readdirSync } from "fs";
-import { spawn } from "child_process";
-import jsonWriter from "../base/jsonWriter.js";
+import fs, { existsSync, mkdirSync } from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
-import { idCounter } from "../idCounter.js";
+import { EventEmitter } from "events";
+
+import { IdCounter } from "../idCounter.js";
 import { toVector } from "../utils.js";
-import { ServerConfig } from "../serverConfig.js";
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const SIMULATION_PATH = path.join(__dirname, "../../simulation.json");
+import { BoundaryConditionBase, BoundaryType, BoundaryConditionFactory, BoundaryConditionData } from "./boundaryConditions.js";
+import { InitialConditions, InitialConditionsData } from "./initialConditions.js";
+import { BinaryDetails } from "../binary/binaryDetails.js";
+import { Serializable, expect } from "../base/serializable.js";
+
+export interface LBSolverData {
+  id: number;
+  eqnStr: string | null;
+  run: { iterationCount: number } | null;
+  initialConditions: InitialConditionsData | null;
+  boundaryConditions: BoundaryConditionData[];
+}
+
 
 const router = express.Router();
 
-// all enums and classes will be in lb solver and private
-export enum BoundaryType {
-  ConstantVelocityWall = "constant_velocity_wall",
-  bounceBack = "bounce_back",
-}
-
-// Class for Initial Conditions
-class InitialConditions {
-  private _velocity: number;
-  private _viscosity: number;
-
-  constructor(velocity: number, viscosity: number) {
-    this._velocity = velocity;
-    this._viscosity = viscosity;
-  }
-
-  // Getters
-  get velocity() {
-    return this._velocity;
-  }
-
-  get viscosity() {
-    return this._viscosity;
-  }
-}
 
 // class for Run
 class Run {
@@ -51,168 +34,39 @@ class Run {
   }
 }
 
-// Base Class for Boundary Conditions // rename BoundaryConditionBase
-class BoundaryConditionBase  {
-  // unique id for the boundary condition
-  private _bcId: number;
-  private _type: BoundaryType;
-  private _data?: number[]; // vector of data for the boundary condition //
-  private _norm: number[]; // normal vector for the boundary condition, if applicable. normal is also a vector like data
-
-  constructor(
-    bcId: number,
-    bctype: BoundaryType,
-    data: number[] | undefined,
-    norm: number[],
-  ) {
-    this._bcId = bcId;
-    this._type = bctype;
-    this._data = data;
-    this._norm = norm;
-  }
-
-  get bcId() {
-    return this._bcId;
-  }
-
-  get type() {
-    return this._type;
-  }
-
-  get data() {
-    return this._data;
-  }
-
-  get norm() {
-    return this._norm;
-  }
-}
-
-// Child Class for Constant Velocity Wall Boundary Condition
-class ConstantVelocityWall extends BoundaryConditionBase {
-  constructor(bcId: number, data: number[] | undefined, norm: number[]) {
-    super(bcId, BoundaryType.ConstantVelocityWall, data, norm);
-  }
-
-  // // each componenet will have its toJson()
-  //  toJSON() {
-  //   return {
-  //     bcId: this.bcId,
-  //     type: this.type,
-  //     norm: this.norm,
-  //     data: this.data,
-  //   };
-  // }
-}
-
-// Child Class for Bounce Back Boundary Condition
-class BounceBack extends BoundaryConditionBase {
-  constructor(bcId: number, norm: number[]) {
-    super(bcId, BoundaryType.bounceBack, undefined, norm);
-  }
-  // each componenet will have its toJson()
-  // toJSON() {
-  //   return {
-  //     bcId: this.bcId,
-  //     type: this.type,
-  //     norm: this.norm,
-  //   };
-  // }
-}
-
-// FACTORY CLASS for creating boundary conditions based on type
-class BoundaryConditionFactory {
-  static create(
-    type: BoundaryType,
-    bcId: number,
-    data?: number[],
-    norm: number[] = [0],
-  ): BoundaryConditionBase {
-    switch (type) {
-      case BoundaryType.ConstantVelocityWall:
-        return new ConstantVelocityWall(bcId, data, norm);
-
-      case BoundaryType.bounceBack:
-        return new BounceBack(bcId, norm);
-
-      default:
-        throw new Error(`Unsupported Boundary Type: ${type}`);
-    }
-  }
-}
 
 class LBSolver {
-  // method to write its data to a json file
 
-  // #TBD there should be a write method to add this data to a json file
-  // this write method shouldnt override other methods on the json file.
-  // same for grid and geometry
+  // "Talos" / ["solver", "lbm"] are specific to LBSolver — future solver
+  // types will construct their own BinaryDetails with their own values.
+  private static readonly _solverDetails: BinaryDetails = new BinaryDetails("LB", "lb", "Talos", ["solver", "lbm"]);
 
   private _lbId: number;
-  private _name: string;
-  private _outputFilePath: string;
-  private _eqn_str: string | null = null;
-
-  // json variables for the lb solver and every time the endpoint is called the json variable is updated.
-
-  // #TDB base class for the boundary conditions
-  // for each type of boundary conditions there will be a child class and child class will extend the base class
-  // some members of the boundry condition class type will be a enum, data should be a vector, list of boundary condn bassed on interface class.
-  //this list of boundry condn stored in lbsolver class
-
-  //list of boundary conditions for the lb solver
+  private _privateFolder: string;
+  private _eqnStr: string | null = null;
   private _run: Run | null = null;
   private _initialConditions: InitialConditions | null = null;
-  private _boundaryConditions: BoundaryConditionBase[] = [];
+  private _boundaryConditions: Map<number, BoundaryConditionBase> = new Map();
 
-  constructor(lbId: number, privateSolverFolder: string) {
+  constructor(lbId: number, privateFolder: string) {
     this._lbId = lbId;
-    this._name = "input.json";
-    this._outputFilePath = path.join(privateSolverFolder, this._name);
+    this._privateFolder = privateFolder;
   }
 
-  getId() {
+  get id() {
     return this._lbId;
   }
 
-  // write() to store solvers in a single array instead of individual keys
-  write() {
-    jsonWriter.postMessage({ type: "arrayMerge", arrayKey: "lb_solver", idField: "id",
-                           id: this._lbId, data: this.toJSON(), filePath: this._outputFilePath });
+  get privateFolder() {
+    return this._privateFolder;
   }
 
-  toJSON() {
-    return {
-      id: this._lbId,
-      eqn_str: this._eqn_str,
-      initial_conditions: this._initialConditions
-        ? {
-            velocity: this._initialConditions.velocity,
-            viscosity: this._initialConditions.viscosity,
-          }
-        : null,
-      run: this._run
-        ? {
-            iteration_count: this._run.iterationCount,
-          }
-        : null,
-      boundary_conditions: this._boundaryConditions.map((bc) => ({
-        id: bc.bcId,
-        type: bc.type,
-        data: bc.data, // package it has a vector
-        norm: bc.norm, // package has a vector
-      })),
-      // boundaryConditions:
-      // this._boundaryConditions.map((bc) =>
-      //   bc.toJSON()
-      // ),
-    };
+  get solverDetails(): BinaryDetails {
+    return LBSolver._solverDetails;
   }
-
-  /* ===== SETTERS ===== */
 
   setEquation(eqn: string) {
-    this._eqn_str = eqn;
+    this._eqnStr = eqn;
   }
 
   setInitialConditions(velocity: number, viscosity: number) {
@@ -245,37 +99,22 @@ class LBSolver {
   }
 
   addBoundaryCondition(bc: BoundaryConditionBase) {
-    this._boundaryConditions.push(bc);
+    this._boundaryConditions.set(bc.bcId, bc);
   }
 
-  updateBoundaryCondition(bc: BoundaryConditionBase) {
-    const index = this._boundaryConditions.findIndex(
-      (existing) => existing.bcId === bc.bcId,
-    );
-    if (index < 0) {
-      throw new Error("Boundary condition not found");
-    }
-    this._boundaryConditions[index] = bc;
-  }
-
-  removeBoundaryCondition(index: number) {
-    if (index < 0 || index >= this._boundaryConditions.length) {
-      throw new Error("Invalid boundary condition index");
-    }
-    this._boundaryConditions.splice(index, 1);
+  deleteBoundaryCondition(bcId: number) {
+    return this._boundaryConditions.delete(bcId);
   }
 
   reset() {
-    this._eqn_str = null;
+    this._eqnStr = null;
     this._initialConditions = null;
     this._run = null;
-    this._boundaryConditions = [];
+    this._boundaryConditions = new Map();
   }
 
-  /* ===== GETTERS ===== */
-
-  get eqn_str() {
-    return this._eqn_str;
+  get eqnStr() {
+    return this._eqnStr;
   }
 
   get initialConditions() {
@@ -289,170 +128,121 @@ class LBSolver {
   get boundaryConditions() {
     return this._boundaryConditions;
   }
+
+  serialize(): LBSolverData {
+    return {
+      id: this._lbId,
+      eqnStr: this._eqnStr,
+      run: this._run ? { iterationCount: this._run.iterationCount } : null,
+      initialConditions: this._initialConditions ? this._initialConditions.serialize() : null,
+      boundaryConditions: Array.from(this._boundaryConditions.values(), (bc) => bc.serialize()),
+    };
+  }
+
+  restore(data: LBSolverData) {
+    expect(data.eqnStr === null || typeof data.eqnStr === "string", "solver eqnStr");
+    expect(data.run === null || Number.isFinite(data.run?.iterationCount), "solver run");
+    expect(Array.isArray(data.boundaryConditions), "solver boundaryConditions");
+    this.reset();
+    this._eqnStr = data.eqnStr;
+    this._run = data.run ? new Run(data.run.iterationCount) : null;
+    this._initialConditions = data.initialConditions ? InitialConditions.deserialize(data.initialConditions) : null;
+    for (const bc of data.boundaryConditions) {
+      this.addBoundaryCondition(BoundaryConditionFactory.deserialize(bc));
+    }
+  }
 }
 
-export class LBSolverManager {
-  private _binaryName: string = "Talos";
-  private _privateSolverFolder: string = "Lbm";
-  // TBD: This is unfortunately duplicated between here and the LBSolver class
-  private _binaryInputFile: string = "input.json";
-  private _binaryOutputPrefix: string = "solution";
-  private _binaryArgs: string[] = [];
-  private solvers: Map<number, LBSolver> = new Map();
+
+/** Events emitted by LBSolverManager over the lifetime of its solvers. */
+export interface LBSolverManagerEvents {
+  LBSolverManager_createSolver: [id: number];
+  LBSolver_deleteSolver: [id: number];
+}
+
+export class LBSolverManager extends EventEmitter<LBSolverManagerEvents> implements Serializable<LBSolverData[]> {
+  private _parentFolder: string;
+  private _privateSolverFolder: string = "lb";
+  private _solvers: Map<number, LBSolver> = new Map();
+  readonly ids = new IdCounter();
+
+  constructor(parentFolder : string) {
+    super();
+    this._parentFolder = parentFolder;
+  }
+
+  getSolver(id: number) {
+    return this._solvers.get(id);
+  }
 
   createSolver(id: number) {
-    if (this.solvers.has(id)) {
-      throw new Error("Solver already exists");
-    }
 
     // Create a unique folder for each solver based on its ID
-    const privateSolverFolder = path.join(ServerConfig.workdir, this._privateSolverFolder, id.toString());
+    const privateSolverFolder = path.join(this._parentFolder, this._privateSolverFolder, id.toString());
 
     const solver = new LBSolver(id, privateSolverFolder);
-    this.solvers.set(id, solver);
+    this._solvers.set(id, solver);
 
     if (!existsSync(privateSolverFolder)) {
       mkdirSync(privateSolverFolder, { recursive: true });
     }
 
     console.log(`Created solver ${id} and its folder at ${privateSolverFolder}`);
-  }
 
-  launchSolver(id: number) {
-    // Setup binary name
-    this._binaryArgs = [path.join(ServerConfig.binaryPath, this._binaryName)];
-
-    // First setup the positional args to get the right solver
-    this._binaryArgs.push("solver");
-    this._binaryArgs.push("lbm");
-
-    const privateSolverFolder = path.join(ServerConfig.workdir, this._privateSolverFolder, id.toString());
-
-    // Setup input file path
-    this._binaryArgs.push("-if", path.join(privateSolverFolder, this._binaryInputFile));
-
-    // Setup output folder
-    this._binaryArgs.push("-of", privateSolverFolder);
-
-    // Setup output prefix
-    //this._binaryArgs.push("-op", this._binaryOutputPrefix);
-
-    // Launch subprocess
-    const solverProcess = spawn(this._binaryArgs[0], this._binaryArgs.slice(1), {
-      cwd: privateSolverFolder,
-      stdio: "inherit",
-    });
-  }
-
-  getSolver(id: number) {
-    return this.solvers.get(id);
-  }
-
-  toJSON() {
-    return Array.from(this.solvers.values(), (solver) => solver.toJSON());
+    this.emit("LBSolverManager_createSolver", id);
   }
 
   deleteSolver(id: number) {
-    return this.solvers.delete(id);
+    const solver = this._solvers.get(id);
+    if (!solver) return false;
+
+    const privateSolverFolder = solver.privateFolder;
+    if (existsSync(privateSolverFolder)) {
+      fs.rmSync(privateSolverFolder, { recursive: true, force: true });
+    }
+
+    const deleted = this._solvers.delete(id);
+    if (deleted) {
+      this.emit("LBSolver_deleteSolver", id);
+    }
+    return deleted;
   }
 
-  loadFromFile() {
-    try {
-      const solverRoot = path.join(ServerConfig.workdir, this._privateSolverFolder);
-      if (!fs.existsSync(solverRoot)) {
-        return;
-      }
+  serialize(): LBSolverData[] {
+    return Array.from(this._solvers.values(), (s) => s.serialize());
+  }
 
-      for (const folder of readdirSync(solverRoot, {withFileTypes: true})) {
-        if (!folder.isDirectory() || !/^\d+$/.test(folder.name)) {
-          continue;
-        }
-
-        const simulationPath = path.join(solverRoot, folder.name, this._binaryInputFile);
-        if (!fs.existsSync(simulationPath)) {
-          continue;
-        }
-
-        const data = JSON.parse(fs.readFileSync(simulationPath, "utf-8"));
-
-        // Load all solvers from the 'lb_solver' array
-        if (Array.isArray(data.lb_solver)) {
-          const loadedSolverIds: number[] = [];
-          const loadedBcIds: number[] = [];
-
-          data.lb_solver.forEach((solverData: any) => {
-            const solver = new LBSolver(solverData.id, path.dirname(simulationPath));
-            loadedSolverIds.push(solverData.id);
-
-            if (solverData.eqn_str) solver.setEquation(solverData.eqn_str);
-            if (solverData.initial_conditions ?? solverData.initialConditions) {
-              const initialConditions = solverData.initial_conditions ?? solverData.initialConditions;
-              solver.setInitialConditions(
-                initialConditions.velocity,
-                initialConditions.viscosity
-              );
-            }
-
-            if (solverData.run) {
-              solver.setRun(solverData.run.iteration_count ?? solverData.run.iterationCount);
-            }
-
-            if (solverData.boundary_conditions) {
-              solverData.boundary_conditions.forEach((bc: any) => {
-                solver.addBoundaryCondition(
-                  BoundaryConditionFactory.create(
-                    bc.type,
-                    bc.id,
-                    bc.data,
-                    bc.norm,
-                  ),
-                );
-                loadedBcIds.push(bc.id);
-              });
-            }
-
-            this.solvers.set(solver.getId(), solver);
-            console.log(`Loaded solver ${solverData.id} from simulation.json`);
-          });
-
-          idCounter.sync("lb_solver", loadedSolverIds);
-          idCounter.sync("boundaryCondition", loadedBcIds);
-        }
-      }
-    } catch (err) {
-      console.warn("LBSolver init failed:", err);
+  deserialize(data: LBSolverData[]): void {
+    expect(Array.isArray(data), "solvers");
+    this._solvers.clear();
+    for (const s of data) {
+      expect(Number.isInteger(s?.id), "solver id");
+      this.createSolver(s.id);
+      this._solvers.get(s.id)!.restore(s);
     }
+    this.ids.sync("lbSolver", [...this._solvers.keys()]);
+    this.ids.sync("boundaryCondition", data.flatMap((s) => s.boundaryConditions.map((b) => b.id)));
   }
 }
 
-export const solverManager = new LBSolverManager();
-solverManager.loadFromFile();
+//-------------------------------------------------------------------------------------------------
+// Routes
+//-------------------------------------------------------------------------------------------------
 
-//routes
-
-// GET SOLVERS
-router.get("/", (_req, res) => {
-  res.json(solverManager.toJSON());
-});
-
-router.get("/:lbId", (req, res) => {
-  const solver = solverManager.getSolver(Number(req.params.lbId));
-  if (!solver) return res.status(404).json({ error: "Solver not found" });
-  res.json(solver.toJSON());
-});
-
-// CREATE SOLVER
-// curl -X POST http://localhost:4000/simulation/1/lbsolver
+/**
+ * Create a solver:
+ * Example curl request:
+ * curl -X POST http://localhost:4000/simulation/1/lbSolver
+ */
 router.post("/", (req, res) => {
   try {
-    const lbId = idCounter.next("lb_solver");
-    solverManager.createSolver(lbId);
-    const solver = solverManager.getSolver(lbId);
+    const lbId = req.simulation.lbSolverManager.ids.next("lbSolver");
+    req.simulation.lbSolverManager.createSolver(lbId);
+    const solver = req.simulation.lbSolverManager.getSolver(lbId);
 
     if (!solver) {
       throw new Error("Failed to create solver");
     }
-    //solver.write(); // #TBD remove
 
     res.json({ success: true, lbId, solver });
   } catch (err: any) {
@@ -460,134 +250,80 @@ router.post("/", (req, res) => {
   }
 });
 
-// UPDATE SOLVER
-router.put("/:lbId", (req, res) => {
-  const solver = solverManager.getSolver(Number(req.params.lbId));
-  if (!solver) return res.status(404).json({ error: "Solver not found" });
-
-  const { eqn_str, initial_conditions, run } = req.body ?? {};
-  solver.update({ eqn_str, initial_conditions, run });
-  solver.write();
-
-  res.json({ success: true, solver: solver.toJSON() });
-});
-
-// SET EQUATION
+// Set the equation structure
 router.post("/:lbId/eqn_str", (req, res) => {
-  const solver = solverManager.getSolver(Number(req.params.lbId));
-  if (!solver) return res.status(404).json({ error: "Solver not found" });
-
-  if (solver.eqn_str !== null) {
-    return res.status(409).json({ error: "Equation string already exists" });
-  }
-  if (typeof req.body?.eqn_str !== "string") {
-    return res.status(400).json({ error: "eqn_str must be a string" });
+  const lbId = Number(req.params.lbId);
+  const solver = req.simulation.lbSolverManager.getSolver(lbId);
+  if (!solver) {
+    return res.status(404).json({error: "Solver not found"});
   }
 
   solver.setEquation(req.body.eqn_str);
-  solver.write();
 
-  res.json({ success: true, solver: solver.toJSON() }); // return json variable and success
-  // json variable will be rendered by the tree on client side.
-  // after launch input.json will be generated using json variable.
+  res.json({ success: true, message: "Equation structure set successfully", id: lbId });
 });
 
-// UPDATE EQUATION
-router.put("/:lbId/eqn_str", (req, res) => {
-  const solver = solverManager.getSolver(Number(req.params.lbId));
-  if (!solver) return res.status(404).json({ error: "Solver not found" });
-
-  if (solver.eqn_str === null) {
-    return res.status(404).json({ error: "Equation string not found" });
-  }
-  if (typeof req.body?.eqn_str !== "string") {
-    return res.status(400).json({ error: "eqn_str must be a string" });
-  }
-
-  solver.setEquation(req.body.eqn_str);
-  solver.write();
-  res.json({ success: true, solver: solver.toJSON() });
-});
-
-// INITIAL CONDITIONS
+// Set the initial conditions
 router.post("/:lbId/initial_conditions", (req, res) => {
-  const solver = solverManager.getSolver(Number(req.params.lbId));
-  if (!solver) return res.status(404).json({ error: "Solver not found" });
-
-  if (solver.initialConditions !== null) {
-    return res.status(409).json({ error: "Initial conditions already exist" });
+  const lbId = Number(req.params.lbId);
+  const solver = req.simulation.lbSolverManager.getSolver(lbId);
+  if (!solver) {
+    return res.status(404).json({error: "Solver not found"});
   }
 
-  const { velocity, viscosity } = req.body ?? {};
-  if (typeof velocity !== "number" || typeof viscosity !== "number") {
-    return res.status(400).json({ error: "velocity and viscosity must be numbers" });
-  }
+  const { velocity, viscosity } = req.body;
   solver.setInitialConditions(velocity, viscosity);
-  solver.write();
 
-  res.json({ success: true, solver: solver.toJSON() });
+  res.json({ success: true, message: "Initial conditions set successfully", id: lbId });
 });
 
-// UPDATE INITIAL CONDITIONS
-router.put("/:lbId/initial_conditions", (req, res) => {
-  const solver = solverManager.getSolver(Number(req.params.lbId));
-  if (!solver) return res.status(404).json({ error: "Solver not found" });
-
-  if (solver.initialConditions === null) {
-    return res.status(404).json({ error: "Initial conditions not found" });
-  }
-
-  const { velocity, viscosity } = req.body ?? {};
-  if (typeof velocity !== "number" || typeof viscosity !== "number") {
-    return res.status(400).json({ error: "velocity and viscosity must be numbers" });
-  }
-
-  solver.setInitialConditions(velocity, viscosity);
-  solver.write();
-  res.json({ success: true, solver: solver.toJSON() });
-});
-
-// ADD BC
+// Add a boundary condition
 router.post("/:lbId/boundary_condition", (req, res) => {
-  const solver = solverManager.getSolver(
-    Number(req.params.lbId)
-  );
+  const lbId = Number(req.params.lbId);
+  const solver = req.simulation.lbSolverManager.getSolver(lbId);
 
   if (!solver) {
-    return res.status(404).json({
-      error: "Solver not found",
-    });
+    return res.status(404).json({error: "Solver not found"});
   }
 
   const { type } = req.body;
-
-  const data = req.body.data
-    ? toVector(req.body.data)
-    : undefined;
-
-  const norm = req.body.norm
-    ? toVector(req.body.norm)
-    : [0];
-
-  const bcId = idCounter.next(
-    "boundaryCondition"
-  );
-
-  const bc = BoundaryConditionFactory.create(
-    type,
-    bcId,
-    data,
-    norm,
-  );
+  const data = req.body.data ? toVector(req.body.data) : undefined;
+  const norm = req.body.norm ? toVector(req.body.norm) : [0];
+  const bcId = req.simulation.lbSolverManager.ids.next("boundaryCondition");
+  const bc = BoundaryConditionFactory.create(type, bcId, data, norm);
 
   solver.addBoundaryCondition(bc);
-  solver.write();
 
-  res.json({
-    success: true,
-    bcId,
-    solver: solver.toJSON()
-  });
+  res.json({ success: true, message: "Boundary condition created successfully", bcId: bcId });
+});
+
+// Delete a boundary condition
+router.delete("/:lbId/boundary_condition/:bcId", (req, res) => {
+  const lbId = Number(req.params.lbId);
+  const bcId = Number(req.params.bcId);
+  const solver = req.simulation.lbSolverManager.getSolver(lbId);
+
+  if (!solver) {
+    return res.status(404).json({error: "Solver not found"});
+  }
+
+  const deleted = solver.deleteBoundaryCondition(bcId);
+  if (!deleted) {
+    return res.status(404).json({error: "Boundary condition not found"});
+  }
+
+  res.json({ success: true, message: "Boundary condition deleted successfully", bcId: bcId });
+});
+
+// delete solver
+router.delete("/:lbId", (req, res) => {
+  const lbId = Number(req.params.lbId);
+  const deleted = req.simulation.lbSolverManager.deleteSolver(lbId);
+  if (!deleted) {
+    return res.status(404).json({ error: "Solver not found" });
+  }
+
+  res.json({ success: true, message: "Solver deleted successfully", id: lbId });
 });
 
 // UPDATE BOUNDARY CONDITION
@@ -613,44 +349,7 @@ router.put("/:lbId/boundary_condition/:bcId", (req, res) => {
 
 // RUN
 router.post("/:lbId/run", (req, res) => {
-  const solver = solverManager.getSolver(Number(req.params.lbId));
-  if (!solver) return res.status(404).json({ error: "Solver not found" });
-  if (solver.run !== null) {
-    return res.status(409).json({ error: "Run parameters already exist" });
-  }
-
-  const iterationCount = req.body?.iterationCount ?? req.body?.iteration_count;
-  if (typeof iterationCount !== "number") {
-    return res.status(400).json({ error: "iterationCount must be a number" });
-  }
-
-  solver.setRun(iterationCount);
-  solver.write();
-
-  res.json({ success: true, solver: solver.toJSON() });
-});
-
-// UPDATE RUN PARAMETERS
-router.put("/:lbId/run", (req, res) => {
-  const solver = solverManager.getSolver(Number(req.params.lbId));
-  if (!solver) return res.status(404).json({ error: "Solver not found" });
-  if (solver.run === null) {
-    return res.status(404).json({ error: "Run parameters not found" });
-  }
-
-  const iterationCount = req.body.iterationCount ?? req.body.iteration_count;
-  if (typeof iterationCount !== "number") {
-    return res.status(400).json({ error: "iterationCount must be a number" });
-  }
-
-  solver.setRun(iterationCount);
-  solver.write();
-  res.json({ success: true, solver: solver.toJSON() });
-});
-
-
-router.post("/:lbId/launch", (req, res) => {
-  const solver = solverManager.getSolver(
+  const solver = req.simulation.lbSolverManager.getSolver(
     Number(req.params.lbId)
   );
 
@@ -660,17 +359,12 @@ router.post("/:lbId/launch", (req, res) => {
     });
   }
 
-  // Implement the launch logic here
-  solverManager.launchSolver(Number(req.params.lbId));  
+  const iterationCount = req.body?.iterationCount ?? req.body?.iteration_count;
+  if (typeof iterationCount !== "number") {
+    return res.status(400).json({ error: "iterationCount must be a number" });
+  }
 
-  res.json({ success: true });
-});
-
-// DELETE SOLVER
-router.delete("/:lbId", (req, res) => {
-  const { lbId } = req.params;
-  const deleted = solverManager.deleteSolver(Number(req.params.lbId));
-  if (!deleted) return res.status(404).json({ error: "Solver not found" });
+  solver.setRun(iterationCount);
 
   res.json({ success: true });
 });

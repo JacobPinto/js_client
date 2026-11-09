@@ -33,12 +33,25 @@
 6. Since most server operation are asynchronous, there must be a way for the client to find the state of the async operations. This is needed to update the tree-view as well as to monitor the 
 operations (in case of crash). This can be done by a polling mechanism where the client will repeatedly poll the server to query the status of active programs. ---
 
+CSO Definitions
+// Client server/sided object.
+// 1.every CSO has a id.
+// 2.all the members of the cso are private expect constructor and getter. to control the state of the CSO tightly
+// 2.a the state of the CSO is mostly controlled by the endpoints.
+// 3. every CSO on the server side needs to be owned by a manager object.
+// Client side
+// communication interface between GUi and server
+// it must contain an unique id which matches the server side
 
-git checkout -b branch_muziba origin/master
-git checkout -b branch_jacob origin/master
-
-Bugs: In server/lbSolver there is a duplication of "input.json" name.
 
 
-// launch command
-/home/muziba/install/bin/Talos solver lbm -if /mnt/d/PROJECT/js_client/dist/workdir/Lbm/1/input.json -of /mnt/d/PROJECT/js_client/dist/workdir/Lbm/1
+
+TBD:
+- Cleanup response messages
+- Session based authentication
+- Test simulation /save and restore
+- Capture o/p after launch for display via client or failure.
+- WebGRPC to replace existing intermediate endpoints
+- C++ LBM now doesn't recognize new simulation.json file
+- C++ add -op flag for camera
+- Account manager hooking into slurm

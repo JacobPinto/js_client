@@ -9,8 +9,10 @@ import { ServerConfig } from './serverConfig.js';
 // import userRouter from './user/user.js'; // use the default export
 // import { isCurrentUser, findUserInfoByUserId } from './user/user.js';
 import projectRouter from './project.js';
-import cameraRouter from './camera/camera.js';
-import simulationRouter from './simulation/simulation.js';
+import gridRouter from './grid/grid.js';
+import cameraRouter, { cameraManager } from './camera/camera.js';
+import LBSolverRouter from './lbSolver/lbSolver.js';
+import simulationRouter, { resolveSimulation, simulationManager } from './simulation/simulation.js';
 //import { startGrpcServer } from './grpc/grpcServer.js';
 //import { startGrpcServerCamera } from './grpc/grpcServerCamera.js';
 
@@ -97,8 +99,18 @@ app.use('/workdir', express.static(ServerConfig.workdir));
 
 // Service specific routers
 app.use("/project", projectRouter);
-// parent router
 app.use("/simulation", simulationRouter);
+
+/**
+ * Request-Scoped Context Pattern:
+ * These routes are scoped to a single simulation's managers via resolveSimulation middleware.
+ * The request will contain the desired simulations id. Using this information, the 
+ * correct simulation object is resolved and henceforth the context is changed to make use
+ * of that simulation object for all subsequent route handlers.
+ */
+app.use("/simulation/:simId/geometry", resolveSimulation, geometryRouter);
+app.use("/simulation/:simId/grid", resolveSimulation, gridRouter);
+app.use("/simulation/:simId/lbSolver", resolveSimulation, LBSolverRouter);
 app.use("/camera", cameraRouter);
 
 // ============ Camera Rendering Pipeline Endpoints ============
@@ -107,11 +119,7 @@ app.use("/camera", cameraRouter);
 // 2. Server receives camera state and writes camera.json (Step 2)
 // 3. Server render engine reads camera.json and generates output.jpeg
 // 4. Client fetches output.jpeg with 80ms refresh rate (Step 3)
-
-// #TBD
-// camera endpoint should be treated like a class (for eg grid and lbsolver)
-// serve output.jpeg to be served on client.
-
+// Cameras are keyed by id and managed the same way as Grid/LBSolver (see camera/camera.ts).
 
 // GET endpoint for test.html (main app entry)
 app.get('/', (req, res) => { 
@@ -147,6 +155,12 @@ app.use("/users", userRouter);*/
 // Redirect a respose through another endpoint
 
 // Listen on port
+
+// Create and launch the default/central camera at startup. POST
+// /camera/:cameraId/launch exists separately as a backup the client can use
+// to bring the render process back up if it goes down.
+cameraManager.init();
+simulationManager.loadAll();
 
 app.listen(ServerConfig.port, () => {
   console.log(`HTTP server running at http://localhost:${ServerConfig.port}`);

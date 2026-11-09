@@ -1,6 +1,13 @@
-type CSOType = "grid" | "lb_solver" | "boundaryCondition" | "block" | "geometry" ; // bcis should in lbsolver
+type CSOType = "simulation" | 
+               "grid"       | 
+               "lbSolver"  | 
+               "boundaryCondition" | 
+               "block"      |
+               "file"       |
+               "camera"     |
+               "geometry" ; // bcis should in lbsolver
 
-class IdCounter {
+export class IdCounter {
   private _counters: Map<string, number> = new Map();
 
   next(type: CSOType): number {
@@ -28,5 +35,3 @@ class IdCounter {
     this._counters.delete(type);
   }
 }
-
-export const idCounter = new IdCounter();

@@ -32,7 +32,6 @@ export function deleteFolder(path: string): string {
 }
 
 //  tovector helper function to convert string or array input to number array
-
 export function toVector(value: any): number[] {
   if (Array.isArray(value)) {
     return value.map(Number);

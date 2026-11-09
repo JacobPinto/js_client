@@ -4,5 +4,7 @@ export const ServerConfig = {
     //workdir: '/home/jacob137/testing/js_client/dist/workdir', // working directory for the server
     //binaryPath: '/home/jacob137/testing/simEngine/install/bin', // path to the Talos binary
     workdir: "/home/muziba/project/js_client/dist/workdir",
-    binaryPath: '/home/muziba/install/bin' // path to the Talos binary
+    binaryPath: '/home/muziba/install/bin' 
+    //workdir: "D:/PROJECT/js_client/workdir",
+    //binaryPath: '/home/muziba/install/bin' // path to the Talos binary
 }

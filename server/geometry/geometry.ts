@@ -2,318 +2,211 @@ import express from "express";
 import multer from "multer";
 import fs from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
 
-import { idCounter } from "../idCounter.js";
-import jsonWriter from "../base/jsonWriter.js";
+import { IdCounter } from "../idCounter.js";
+import { Serializable, expect } from "../base/serializable.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+export interface GeometryData {
+  id: number;
+  createdAt: string;
+  files: { id: number; name: string }[];
+}
+
 
 const router = express.Router();
 const upload = multer({ dest: "uploads/" });
 
-const SIMULATION_PATH = path.join(__dirname, "../../simulation.json");
 
-class GeometryInfo {
+class Geometry {
   private _id: number;
-  private _name: string;
-  private _outputFilePath: string;
   private _createdAt: Date;
-  private _geometryFilePath: string;
+  private _privateFolder: string;
+  private _files: Map<number, string> = new Map();
 
-  constructor(
-    id: number,
-    name: string,
-    filePath: string
-  ) {
+  constructor(id: number, privateFolder: string, createdAt: Date = new Date()) {
     this._id = id;
-    this._name = name;
-    this._outputFilePath = path.join("clientInput", this._name);    
-    this._geometryFilePath = filePath;
-    this._createdAt = new Date();
+    this._createdAt = createdAt;
+    this._privateFolder = privateFolder;
   }
 
   get id(): number {
     return this._id;
   }
 
-  get name(): string {
-    return this._name;
-  }
-
-  get geometryFilePath(): string {
-    return this._geometryFilePath;
+  get privateFolder(): string {
+    return this._privateFolder;
   }
 
   get createdAt(): Date {
     return this._createdAt;
   }
 
-  toJSON() {
-    return {
-      id: this._id,
-      load_file: `./${this.name}`
-    };
+  get files(): Map<number, string> {
+    return this._files;
   }
 
-  write() {
-    jsonWriter.postMessage({ type: "arrayMerge", arrayKey: "geometry", idField: "id",
-                            id: this._id, data: this.toJSON(), filePath: this._outputFilePath });
+  addFile(id: number, fileName: string) {
+    this._files.set(id, fileName);
+  }
+
+  serialize(): GeometryData {
+    return {
+      id: this._id,
+      createdAt: this._createdAt.toISOString(),
+      files: Array.from(this._files, ([id, name]) => ({ id, name })),
+    };
   }
 }
 
-export class GeometryManager {
-  private _geometries: Map<number, GeometryInfo> =
-    new Map();
+export class GeometryManager implements Serializable<GeometryData[]> {
+  private _parentFolder: string;
+  private _privateFolder: string = "geometry";
+  private _geometries: Map<number, Geometry> = new Map();
+  // Ids are scoped to this manager, so every simulation numbers its geometries and files from 1
+  readonly ids = new IdCounter();
 
-  addGeometry(geometry: GeometryInfo) {
-    this._geometries.set(
-      geometry.id,
-      geometry
-    );
+  constructor(parentFolder: string) {
+    this._parentFolder = parentFolder;
   }
 
-  toJSON() {
-    return Array.from(
-      this._geometries.values(),
-      (geometry) => geometry.toJSON()
-    );
+  getGeometry(id: number) {
+    return this._geometries.get(id);
+  }
+
+  createGeometry(id: number, createdAt?: Date) {
+    const privateFolder = path.join(this._parentFolder, this._privateFolder, id.toString());
+
+    const geometry = new Geometry(id, privateFolder, createdAt);
+    this._geometries.set(geometry.id, geometry);
+
+    if (!fs.existsSync(privateFolder)) {
+      fs.mkdirSync(privateFolder, { recursive: true });
+    }
+
+    console.log(`Created geometry ${id} and its folder at ${privateFolder}`);
   }
 
   deleteGeometry(id: number) {
+    const geometry = this._geometries.get(id);
+    if (!geometry) return false;
+
+    if (fs.existsSync(geometry.privateFolder)) {
+      fs.rmSync(geometry.privateFolder, { recursive: true, force: true });
+    }
+
     return this._geometries.delete(id);
   }
 
-  loadFromFile() {
-    try {
-      const simulationPath = path.join(
-        __dirname,
-        "../../simulation.json"
-      );
+  deleteFile(id: number, fileName: string) {
+    const geometry = this._geometries.get(id);
+    if (!geometry) return false;
 
-      if (!fs.existsSync(simulationPath)) {
-        return;
+    // Guard against path traversal via the file name
+    const safeFileName = path.basename(fileName);
+    const filePath = path.join(geometry.privateFolder, safeFileName);
+
+    if (!fs.existsSync(filePath)) return false;
+
+    fs.unlinkSync(filePath);
+    return true;
+  }
+
+  serialize(): GeometryData[] {
+    return Array.from(this._geometries.values(), (g) => g.serialize());
+  }
+
+  deserialize(data: GeometryData[]): void {
+    expect(Array.isArray(data), "geometries");
+    this._geometries.clear();
+    for (const g of data) {
+      const createdAt = new Date(g?.createdAt);
+      expect(Number.isInteger(g?.id) && !isNaN(createdAt.getTime()) && Array.isArray(g.files), "geometry entry");
+      this.createGeometry(g.id, createdAt);
+      const geometry = this._geometries.get(g.id)!;
+      for (const f of g.files) {
+        expect(Number.isInteger(f?.id) && typeof f.name === "string", "geometry file entry");
+        geometry.addFile(f.id, path.basename(f.name));
       }
-
-      const data = JSON.parse(
-        fs.readFileSync(simulationPath, "utf-8")
-      );
-
-      const loadedIds: number[] = [];
-
-      if (Array.isArray(data.geometry)) {
-        data.geometry.forEach((g: any) => {
-          const geometry =
-            new GeometryInfo(
-              g.id,
-              path.basename(g.load_file),
-              g.load_file
-            );
-
-          this._geometries.set(
-            geometry.id,
-            geometry
-          );
-
-          loadedIds.push(g.id);
-
-          console.log(
-            `Loaded geometry ${g.id}`
-          );
-        });
-      }
-
-      idCounter.sync(
-        "geometry",
-        loadedIds
-      );
-    } catch (err) {
-      console.warn(
-        "Geometry load failed:",
-        err
-      );
     }
+    this.ids.sync("geometry", [...this._geometries.keys()]);
+    this.ids.sync("file", data.flatMap((g) => g.files.map((f) => f.id)));
   }
 }
 
-export const geometryManager =
-  new GeometryManager();
+//-------------------------------------------------------------------------------------------------
+// Routes
+//-------------------------------------------------------------------------------------------------
 
-geometryManager.loadFromFile();
+// Create a geometry
+router.post("/", (req, res) => {
+  try {
+    const geometryId = req.simulation.geometryManager.ids.next("geometry");
+    req.simulation.geometryManager.createGeometry(geometryId);
+    const geometry = req.simulation.geometryManager.getGeometry(geometryId);
 
-export function loadGeometryFromFile(
-  filePath: string
-) {
-  if (!fs.existsSync(filePath)) {
-    throw new Error(
-      `File not found: ${filePath}`
-    );
+    if (!geometry) {
+      throw new Error("Failed to create geometry");
+    }
+
+    res.json({ success: true, geometryId, geometry });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
   }
-
-  const geometryId =
-    idCounter.next("geometry");
-
-  const geometryName =
-    path.basename(filePath);
-
-  const geometry =
-    new GeometryInfo(
-      geometryId,
-      geometryName,
-      filePath
-    );
-
-  geometryManager.addGeometry(
-    geometry
-  );
-
-  //geometry.write();
-
-  return fs.readFileSync(
-    filePath,
-    "utf-8"
-  );
-}
-
-router.get("/", (req, res) => {
-  res.json(
-    geometryManager.toJSON()
-  );
 });
 
-router.post(
-  "/loadfile",
-  upload.single("file"),
-  (req: any, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({
-          error: "No file uploaded"
-        });
-      }
-
-      const geometryFolder =
-        path.join(
-          "data",
-          "geometry"
-        );
-
-      fs.mkdirSync(
-        geometryFolder,
-        { recursive: true }
-      );
-
-      const finalPath =
-        path.join(
-          geometryFolder,
-          req.file.originalname
-        );
-
-      fs.copyFileSync(
-        req.file.path,
-        finalPath
-      );
-
-      fs.unlinkSync(
-        req.file.path
-      );
-
-      const geometryId =
-        idCounter.next("geometry");
-
-      const geometry =
-        new GeometryInfo(
-          geometryId,
-          req.file.originalname,
-          finalPath
-        );
-
-      geometryManager.addGeometry(
-        geometry
-      );
-
-      //geometry.write();
-
-      console.log(
-        `[Geometry] Loaded ${req.file.originalname} (id=${geometryId})`
-      );
-
-      res.json({
-        success: true,
-        geometryId,
-        geometryName:
-          req.file.originalname
-      });
-    } catch (err: any) {
-      console.error(err);
-
-      res.status(500).json({
-        error: err.message
-      });
+// Upload files
+router.post("/:id/loadfile", upload.single("file"), (req: any, res) => {
+  try {
+    const id = Number(req.params.id);
+    const geometry = req.simulation.geometryManager.getGeometry(id);
+    if (!geometry) {
+      return res.status(404).json({error: "Geometry not found"});
     }
+
+    if (!req.file) {
+      return res.status(400).json({error: "No file was uploaded"});
+    }
+
+    const geometryFolder = geometry.privateFolder
+    const finalPath = path.join(geometryFolder, req.file.originalname);
+
+    fs.copyFileSync(req.file.path, finalPath);
+    fs.unlinkSync(req.file.path);
+
+    const fileId = req.simulation.geometryManager.ids.next("file");
+    geometry.addFile(fileId, req.file.originalname);
+
+    console.log(`[Geometry] Loaded ${req.file.originalname} (id=${id})`);
+
+    res.json({success: true, id, fileId, geometryName: req.file.originalname});
+
+  } catch (err: any) {
+    console.error(err);
+
+    res.status(500).json({error: err.message});
   }
-);
+});
 
-router.delete("/:id", (req, res) => {
-  const id = Number(
-    req.params.id
-  );
-
-  const deleted =
-    geometryManager.deleteGeometry(
-      id
-    );
-
+// Delete files
+router.delete("/:id/loadfile/:fileName", (req, res) => {
+  const id = Number(req.params.id);
+  const deleted = req.simulation.geometryManager.deleteFile(id, req.params.fileName);
   if (!deleted) {
-    return res.status(404).json({
-      error: "Geometry not found"
-    });
+    return res.status(404).json({ error: "File not found" });
   }
 
-  const simulationPath =
-    path.join(
-      __dirname,
-      "../../simulation.json"
-    );
+  res.json({ success: true, message: "File deleted successfully", id });
+});
 
-  if (
-    fs.existsSync(
-      simulationPath
-    )
-  ) {
-    const data = JSON.parse(
-      fs.readFileSync(
-        simulationPath,
-        "utf-8"
-      )
-    );
-
-    if (
-      Array.isArray(
-        data.geometry
-      )
-    ) {
-      data.geometry =
-        data.geometry.filter(
-          (g: any) =>
-            g.id !== id
-        );
-
-      fs.writeFileSync(
-        simulationPath,
-        JSON.stringify(
-          data,
-          null,
-          2
-        )
-      );
-    }
+// Delete geometry
+router.delete("/:id", (req, res) => {
+  const id = Number(req.params.id);
+  const deleted = req.simulation.geometryManager.deleteGeometry(id);
+  if (!deleted) {
+    return res.status(404).json({ error: "Geometry not found" });
   }
 
-  res.json({
-    success: true
-  });
+  res.json({ success: true, message: "Geometry deleted successfully", id });
 });
 
 export default router;
