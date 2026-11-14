@@ -102,8 +102,23 @@ class LBSolver {
     this._boundaryConditions.set(bc.bcId, bc);
   }
 
+  updateBoundaryCondition(bc: BoundaryConditionBase) {
+    if (!this._boundaryConditions.has(bc.bcId)) {
+      throw new Error(`Boundary condition ${bc.bcId} not found`);
+    }
+    this._boundaryConditions.set(bc.bcId, bc);
+  }
+
   deleteBoundaryCondition(bcId: number) {
     return this._boundaryConditions.delete(bcId);
+  }
+
+  write() {
+    return this.serialize();
+  }
+
+  toJSON() {
+    return this.serialize();
   }
 
   reset() {
@@ -328,7 +343,7 @@ router.delete("/:lbId", (req, res) => {
 
 // UPDATE BOUNDARY CONDITION
 router.put("/:lbId/boundary_condition/:bcId", (req, res) => {
-  const solver = solverManager.getSolver(Number(req.params.lbId));
+  const solver = req.simulation.lbSolverManager.getSolver(Number(req.params.lbId));
   if (!solver) return res.status(404).json({ error: "Solver not found" });
 
   const bcId = Number(req.params.bcId);
@@ -337,6 +352,10 @@ router.put("/:lbId/boundary_condition/:bcId", (req, res) => {
   const norm = req.body.norm ? toVector(req.body.norm) : [0];
 
   try {
+    if (!solver.boundaryConditions.has(bcId)) {
+      return res.status(404).json({ error: "Boundary condition not found" });
+    }
+
     const bc = BoundaryConditionFactory.create(type, bcId, data, norm);
     solver.updateBoundaryCondition(bc);
     solver.write();

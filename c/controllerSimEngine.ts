@@ -687,9 +687,12 @@ export class ControllerSimEngine {
 
       if (lbId == null) throw new Error("lbId missing");
 
-      await serverRequest({
-        method: "POST",
-        endpoint: `/lbSolver/${lbId}/boundary_condition`,
+      const existingBoundaryCondition = bcId != null;
+      const response = await serverRequest({
+        method: existingBoundaryCondition ? "PUT" : "POST",
+        endpoint: simulationEndpoint(
+          `lbsolver/${lbId}/boundary_condition${existingBoundaryCondition ? `/${bcId}` : ""}`,
+        ),
         body: {
           type: this._model.bcType.getData(),
           data: this._model.bcData.getData(),

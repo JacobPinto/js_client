@@ -9,6 +9,7 @@ import { ServerConfig } from './serverConfig.js';
 // import userRouter from './user/user.js'; // use the default export
 // import { isCurrentUser, findUserInfoByUserId } from './user/user.js';
 import projectRouter from './project.js';
+import geometryRouter from './geometry/geometry.js';
 import gridRouter from './grid/grid.js';
 import cameraRouter, { cameraManager } from './camera/camera.js';
 import LBSolverRouter from './lbSolver/lbSolver.js';
