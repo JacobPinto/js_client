@@ -165,6 +165,14 @@ class SimulationManager
     return this._simulations.get(id);
   }
 
+  listSimulations(): Array<{ id: number; name?: string; description?: string }> {
+    return Array.from(this._simulations.values(), (simulation) => ({
+      id: simulation.id,
+      ...(simulation.name !== undefined ? { name: simulation.name } : {}),
+      ...(simulation.description !== undefined ? { description: simulation.description } : {}),
+    }));
+  }
+
   deleteSimulation(id: number): boolean {
     const simulation = this._simulations.get(id);
     if (!simulation) return false;
@@ -212,6 +220,10 @@ router.post("/", (req, res) => {
   const { name, description } = req.body;
   const simulation = simulationManager.createSimulation(id, name, description);
   res.status(201).json( {success: true, message: "Simulation created successfully", id: id} );
+});
+
+router.get("/", (_req, res) => {
+  res.status(200).json(simulationManager.listSimulations());
 });
 
 // Select Simulation

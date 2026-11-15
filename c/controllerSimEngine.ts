@@ -16,7 +16,7 @@ Defines the structure of HTTP requests sent to the backend.
 interface ServerRequestConfig {
   method: "GET" | "POST" | "PUT" | "DELETE";
   endpoint: string;
-  body?: any;
+  body?: unknown;
 }
 
 export type ExplorerEntityType = "lb_solver" | "grid" | "geometry";
@@ -422,10 +422,20 @@ export class ControllerSimEngine {
       //store file in model
       this.model.setUploadedFile(file);
 
+      const geometryResult = await serverRequest({
+        method: "POST",
+        endpoint: simulationEndpoint("geometry"),
+        body: {},
+      });
+      const geometryId = Number(geometryResult?.geometryId);
+      if (!Number.isInteger(geometryId) || geometryId < 1) {
+        throw new Error("Geometry creation response did not include a geometry ID");
+      }
+
       const formData = new FormData();
       formData.append("file", file);
 
-      const response = await fetch(`http://localhost:4000${simulationEndpoint("geometry/loadfile")}`, {
+      const response = await fetch(`http://localhost:4000${simulationEndpoint(`geometry/${geometryId}/loadfile`)}`, {
         method: "POST",
         body: formData,
       });
@@ -435,14 +445,14 @@ export class ControllerSimEngine {
         throw new Error(error.error ?? `Upload failed: ${response.status}`);
       }
 
-      const data = (await response.json()) as { geometryId: number };
-      if (typeof data.geometryId !== "number") {
-        throw new Error("Upload response did not include a geometry ID");
+      const data = (await response.json()) as { id?: number; fileId?: number; geometryName?: string };
+      if (data.id !== geometryId || typeof data.fileId !== "number") {
+        throw new Error("Upload response did not include valid geometry and file IDs");
       }
 
       console.log("[Controller] File uploaded:", data);
       await this.refreshState();
-      this.model.setOutputMessage(`Geometry ${data.geometryId} created`);
+      this.model.setOutputMessage(`Geometry ${geometryId} created`);
     } catch (err) {
       console.error("[Controller] Upload error:", (err as Error).message);
       this.model.setOutputMessage(
@@ -564,9 +574,9 @@ export class ControllerSimEngine {
         endpoint: simulationEndpoint(`grid/${gridId}/block`),
         body: {
           blockId,
-          nb_points: this._model.nbPoints.getData(),
-          start_coords: this._model.startCoords.getData(),
-          end_coords: this._model.endCoords.getData(),
+          nbPoints: this._model.nbPoints.getData(),
+          startCoords: this._model.startCoords.getData(),
+          endCoords: this._model.endCoords.getData(),
         },
       });
 
@@ -611,11 +621,14 @@ export class ControllerSimEngine {
     try {
       const lbresult = await serverRequest({
         method: "POST",
-        endpoint: `/lbSolver`,
+        endpoint: simulationEndpoint("lbSolver"),
         body: {},
       });
 
-      const lbId = lbresult.lbId;
+      const lbId = Number(lbresult?.lbId);
+      if (!Number.isInteger(lbId) || lbId < 1) {
+        throw new Error("Solver creation response did not include a valid solver ID");
+      }
       this._model.setLbId(lbId);
 
       await this.refreshState();
@@ -639,7 +652,7 @@ export class ControllerSimEngine {
 
       await serverRequest({
         method: "POST",
-        endpoint: `/lbSolver/${lbId}/eqn_str`,
+        endpoint: simulationEndpoint(`lbSolver/${lbId}/eqn_str`),
         body: { eqn_str: this._model.eqn_str.getData() },
       });
 
@@ -662,7 +675,7 @@ export class ControllerSimEngine {
 
       await serverRequest({
         method: "POST",
-        endpoint: `/lbSolver/${lbId}/initial_conditions`,
+        endpoint: simulationEndpoint(`lbSolver/${lbId}/initial_conditions`),
         body: {
           velocity: this._model.velocity.getData(),
           viscosity: this._model.viscosity.getData(),
@@ -731,7 +744,7 @@ export class ControllerSimEngine {
 
       await serverRequest({
         method: "POST",
-        endpoint: `/lbSolver/${lbId}/run`,
+        endpoint: simulationEndpoint(`lbSolver/${lbId}/run`),
         body: { iterationCount: this._model.run.getData() },
       });
 
@@ -792,6 +805,12 @@ export class ControllerSimEngine {
 
   public async onClickLaunch(): Promise<boolean> {
     try {
+      await serverRequest({
+        method: "POST",
+        endpoint: simulationEndpoint("save"),
+        body: {},
+      });
+
       await serverRequest({
         method: "POST",
         endpoint: simulationEndpoint("launch"),

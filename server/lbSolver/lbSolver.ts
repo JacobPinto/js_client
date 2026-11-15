@@ -244,6 +244,10 @@ export class LBSolverManager extends EventEmitter<LBSolverManagerEvents> impleme
 // Routes
 //-------------------------------------------------------------------------------------------------
 
+router.get("/", (req, res) => {
+  res.json(req.simulation.lbSolverManager.serialize());
+});
+
 /**
  * Create a solver:
  * Example curl request:

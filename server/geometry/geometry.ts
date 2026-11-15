@@ -137,6 +137,10 @@ export class GeometryManager implements Serializable<GeometryData[]> {
 // Routes
 //-------------------------------------------------------------------------------------------------
 
+router.get("/", (req, res) => {
+  res.json(req.simulation.geometryManager.serialize());
+});
+
 // Create a geometry
 router.post("/", (req, res) => {
   try {

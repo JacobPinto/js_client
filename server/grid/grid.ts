@@ -121,6 +121,10 @@ export class GridManager implements Serializable<GridData[]> {
 // Routes
 //-------------------------------------------------------------------------------------------------
 
+router.get("/", (req, res) => {
+  res.json(req.simulation.gridManager.serialize());
+});
+
 /**
  * Create Grid
  * Example curl cmd:
