@@ -590,8 +590,10 @@ export class ViewSimEngine {
       const run = (data as Record<string, unknown>) ?? {};
       form.setFieldValues({
         run:
-          typeof run.iteration_count === "number"
-            ? String(run.iteration_count)
+          typeof run.iterationCount === "number"
+            ? String(run.iterationCount)
+            : typeof run.iteration_count === "number"
+              ? String(run.iteration_count)
             : "",
       });
       this._overlay.show("Run Parameters", form.getView());

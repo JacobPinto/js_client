@@ -188,11 +188,15 @@ export class ControllerSimEngine {
     }
 
     if (target.field === "eqn_str") {
-      return solver.eqn_str ?? "";
+      return solver.eqn_str ?? solver.eqnStr ?? "";
     }
 
     if (target.field === "initial_conditions") {
-      return (solver.initial_conditions as Record<string, unknown>) ?? {};
+      return (
+        (solver.initial_conditions ?? solver.initialConditions) as
+          | Record<string, unknown>
+          | undefined
+      ) ?? {};
     }
 
     if (target.field === "run") {
@@ -200,8 +204,10 @@ export class ControllerSimEngine {
     }
 
     if (target.field === "boundary_condition") {
-      const bcList = Array.isArray(solver.boundary_conditions)
-        ? solver.boundary_conditions
+      const boundaryConditions =
+        solver.boundary_conditions ?? solver.boundaryConditions;
+      const bcList = Array.isArray(boundaryConditions)
+        ? boundaryConditions
         : [];
 
       return bcList.find((item) => {
@@ -700,7 +706,8 @@ export class ControllerSimEngine {
 
       if (lbId == null) throw new Error("lbId missing");
 
-      const existingBoundaryCondition = bcId != null;
+      const existingBoundaryCondition =
+        typeof bcId === "number" && Number.isInteger(bcId) && bcId > 0;
       const response = await serverRequest({
         method: existingBoundaryCondition ? "PUT" : "POST",
         endpoint: simulationEndpoint(

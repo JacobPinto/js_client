@@ -137,7 +137,7 @@ export class ExplorerView implements Observer {
       return state.launch ?? {};
     }
     if (this._activeMode === "Simulation") {
-      return state.simulations ?? [];
+      return state.simulationExplorer ?? state.simulations ?? [];
     }
     if (!this._activeToolbar) {
       return data;
@@ -170,7 +170,7 @@ export class ExplorerView implements Observer {
   ): ExplorerEditTarget | null {
     const lbId = context.lbId;
 
-    if (node.key === "eqn_str" && lbId != null) {
+    if ((node.key === "eqn_str" || node.key === "eqnStr") && lbId != null) {
       return {
         entityType: "lb_solver",
         lbId,
@@ -178,7 +178,10 @@ export class ExplorerView implements Observer {
       };
     }
 
-    if (node.key === "initial_conditions" && lbId != null) {
+    if (
+      (node.key === "initial_conditions" || node.key === "initialConditions") &&
+      lbId != null
+    ) {
       return {
         entityType: "lb_solver",
         lbId,
@@ -197,7 +200,9 @@ export class ExplorerView implements Observer {
     if (
       node.key &&
       /^\d+$/.test(String(node.key)) &&
-      context.path[context.path.length - 1] === "boundary_conditions" &&
+      ["boundary_conditions", "boundaryConditions"].includes(
+        context.path[context.path.length - 1],
+      ) &&
       lbId != null
     ) {
       return {
@@ -276,7 +281,9 @@ export class ExplorerView implements Observer {
     if (
       node.key &&
       /^\d+$/.test(String(node.key)) &&
-      context.path[context.path.length - 1] !== "boundary_conditions"
+      !["boundary_conditions", "boundaryConditions"].includes(
+        context.path[context.path.length - 1],
+      )
     ) {
       nextContext.lbId = Number(node.key);
     }

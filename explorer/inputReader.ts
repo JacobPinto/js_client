@@ -23,8 +23,10 @@ export async function readSimulations(): Promise<unknown> {
       : [];
 }
 
-export async function readSolversJson(): Promise<unknown> {
-  const response = await fetch(simulationEndpoint("lbsolver"));
+export async function readSolversJson(
+  simulationId = activeSimulationId,
+): Promise<unknown> {
+  const response = await fetch(simulationEndpoint("lbsolver", simulationId));
 
   if (!response.ok) {
     throw new Error(`Unable to read solvers: ${response.status}`);
@@ -33,8 +35,10 @@ export async function readSolversJson(): Promise<unknown> {
   return response.json();
 }
 
-export async function readGridJson(): Promise<unknown> {
-  const response = await fetch(simulationEndpoint("grid"));
+export async function readGridJson(
+  simulationId = activeSimulationId,
+): Promise<unknown> {
+  const response = await fetch(simulationEndpoint("grid", simulationId));
 
   if (!response.ok) {
     throw new Error(`Unable to read grids: ${response.status}`);
@@ -43,8 +47,10 @@ export async function readGridJson(): Promise<unknown> {
   return response.json();
 }
 
-export async function readGeometryJson(): Promise<unknown> {
-  const response = await fetch(simulationEndpoint("geometry"));
+export async function readGeometryJson(
+  simulationId = activeSimulationId,
+): Promise<unknown> {
+  const response = await fetch(simulationEndpoint("geometry", simulationId));
 
   if (!response.ok) {
     throw new Error(`Unable to read geometry: ${response.status}`);
@@ -68,6 +74,7 @@ export async function readState(): Promise<{
   grid: unknown;
   geometry: unknown;
   simulations: unknown;
+  simulationExplorer: unknown;
   simulation: {
     id: number;
     geometry: unknown;
@@ -76,21 +83,55 @@ export async function readState(): Promise<{
   };
   launch: unknown;
 }> {
+  const selectedSimulationId = activeSimulationId;
   const [simulations, solvers, grid, geometry, launch] = await Promise.all([
     readSimulations(),
-    readSolversJson(),
-    readGridJson(),
-    readGeometryJson(),
+    readSolversJson(selectedSimulationId),
+    readGridJson(selectedSimulationId),
+    readGeometryJson(selectedSimulationId),
     readLaunchDirectory(),
   ]);
 
+  const simulationExplorer = await Promise.all(
+    (Array.isArray(simulations) ? simulations : []).map(async (simulation) => {
+      if (!simulation || typeof simulation !== "object") {
+        return simulation;
+      }
+
+      const simulationData = simulation as Record<string, unknown>;
+      const simulationId = Number(
+        simulationData.id ?? simulationData.simulationId,
+      );
+      if (!Number.isInteger(simulationId) || simulationId < 1) {
+        return simulation;
+      }
+
+      const [simulationSolvers, simulationGrid, simulationGeometry] =
+        simulationId === selectedSimulationId
+          ? [solvers, grid, geometry]
+          : await Promise.all([
+              readSolversJson(simulationId),
+              readGridJson(simulationId),
+              readGeometryJson(simulationId),
+            ]);
+
+      return {
+        ...simulationData,
+        "LB Solver": simulationSolvers,
+        Grid: simulationGrid,
+        Geometry: simulationGeometry,
+      };
+    }),
+  );
+
   return {
     simulations,
+    simulationExplorer,
     solvers,
     grid,
     geometry,
     simulation: {
-      id: activeSimulationId,
+      id: selectedSimulationId,
       geometry,
       cartesian_grid: grid,
       lb_solver: solvers,
