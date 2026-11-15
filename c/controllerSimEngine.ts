@@ -126,6 +126,7 @@ export class ControllerSimEngine {
     setActiveSimulationId(simulationId);
     try {
       await this.refreshState();
+      this._model.setOutputMessage(`Simulation ${simulationId} selected`);
     } catch (error) {
       this._simulationId = previousSimulationId;
       setActiveSimulationId(previousSimulationId);

@@ -1,11 +1,11 @@
 import { ControllerSimEngine } from "../c/controllerSimEngine.js";
 import { Workbench } from "./workbench.js";
 import type { Observer } from "../m/modelObserver.js";
+import { icons } from "./assets/icons.js";
 
 export class Simulation implements Observer {
   private _container: HTMLDivElement;
   private _simulationSelector: HTMLSelectElement;
-  private _status: HTMLSpanElement;
   private _workbench: Workbench;
   private _controller: ControllerSimEngine;
   private _onExplorerModeChange: (mode: "Simulation" | "Launch") => void;
@@ -28,23 +28,37 @@ export class Simulation implements Observer {
 
     const createButton = document.createElement("button");
     createButton.type = "button";
-    createButton.textContent = "Create Simulation";
+    createButton.title = "Create Simulation";
+    createButton.setAttribute("aria-label", "Create Simulation");
+    const createIcon = document.createElement("span");
+    createIcon.innerHTML = icons.plus("h-4 w-4");
+    createIcon.setAttribute("aria-hidden", "true");
+    createButton.append(createIcon);
     createButton.className =
-      "px-5 py-2 rounded-md bg-blue-600 font-medium text-white hover:bg-blue-700 disabled:opacity-50";
+      "inline-flex items-center justify-center p-3 rounded-md bg-blue-600 " +
+      "font-medium text-white hover:bg-blue-700 disabled:opacity-50";
     createButton.addEventListener("click", async () => {
       createButton.disabled = true;
-      this.setStatus("Creating simulation...");
       try {
         await this._controller.createSimulation();
-        this._workbench.getElement().classList.remove("hidden");
-        this._workbench.getElement().setAttribute("aria-hidden", "false");
-        this._onExplorerModeChange("Simulation");
-        this.setStatus(`Simulation ${this._controller.simulationId} created`);
       } catch (error) {
-        this.setStatus(`Unable to create simulation: ${this.errorMessage(error)}`);
+        this._controller.model.setOutputMessage(
+          `Unable to create simulation: ${this.errorMessage(error)}`,
+        );
       } finally {
         createButton.disabled = false;
       }
+    });
+
+    const simulationButton = document.createElement("button");
+    simulationButton.type = "button";
+    simulationButton.textContent = "Simulation";
+    simulationButton.className =
+      "px-5 py-2 rounded-md border border-gray-300 font-medium text-gray-700 bg-white hover:bg-gray-100";
+    simulationButton.addEventListener("click", () => {
+      this._onExplorerModeChange("Simulation");
+      this._workbench.getElement().classList.remove("hidden");
+      this._workbench.getElement().setAttribute("aria-hidden", "false");
     });
 
     this._simulationSelector = document.createElement("select");
@@ -56,10 +70,11 @@ export class Simulation implements Observer {
       try {
         await this._controller.selectSimulation(simulationId);
         this._onExplorerModeChange("Simulation");
-        this.setStatus(`Simulation ${simulationId} selected`);
       } catch (error) {
         this._simulationSelector.value = String(this._controller.simulationId);
-        this.setStatus(`Unable to select simulation: ${this.errorMessage(error)}`);
+        this._controller.model.setOutputMessage(
+          `Unable to select simulation: ${this.errorMessage(error)}`,
+        );
       }
     });
 
@@ -81,26 +96,16 @@ export class Simulation implements Observer {
     launchButton.addEventListener("click", async () => {
       this._onExplorerModeChange("Launch");
       launchButton.disabled = true;
-      this.setStatus(`Launching simulation ${this._controller.simulationId}...`);
-      const launched = await this.onLaunchSimulation();
-      this.setStatus(
-        launched
-          ? `Simulation ${this._controller.simulationId} launched`
-          : "Simulation launch failed",
-      );
+      await this.onLaunchSimulation();
       launchButton.disabled = false;
     });
 
-    this._status = document.createElement("span");
-    this._status.className = "text-sm text-gray-600";
-    this._status.setAttribute("aria-live", "polite");
-
     header.append(
+      simulationButton,
       createButton,
       this._simulationSelector,
       openWorkbenchButton,
       launchButton,
-      this._status,
     );
 
     const workbenchElement = this._workbench.getElement();
@@ -147,10 +152,6 @@ export class Simulation implements Observer {
       option.selected = true;
       this._simulationSelector.appendChild(option);
     }
-  }
-
-  private setStatus(message: string): void {
-    this._status.textContent = message;
   }
 
   private errorMessage(error: unknown): string {
