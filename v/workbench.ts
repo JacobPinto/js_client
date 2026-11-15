@@ -91,9 +91,6 @@ export class Workbench {
     //
 
     this._toolbars.forEach((toolbar) => {
-      const selectorGroup = document.createElement("div");
-      selectorGroup.className = "inline-flex items-stretch";
-
       const button = document.createElement("button");
 
       button.textContent = toolbar.getName();
@@ -130,24 +127,11 @@ export class Workbench {
 
         button.classList.add("border-blue-500", "text-blue-600", "bg-blue-50");
 
-        this.showToolbar(toolbar);
+        this.showToolbar(toolbar, onToolbarAdd);
         onToolbarChange?.(toolbar.getName());
       };
 
-      const addButton = document.createElement("button");
-      addButton.type = "button";
-      addButton.textContent = "+";
-      addButton.title = `Add ${toolbar.getName()}`;
-      addButton.setAttribute("aria-label", `Add ${toolbar.getName()}`);
-      addButton.className =
-        "px-3 py-3 border-b-2 border-transparent text-gray-600 hover:bg-gray-50 hover:text-blue-600";
-      addButton.addEventListener("click", (event) => {
-        event.stopPropagation();
-        onToolbarAdd?.(toolbar.getName());
-      });
-
-      selectorGroup.append(button, addButton);
-      this._toolbarSelector.appendChild(selectorGroup);
+      this._toolbarSelector.appendChild(button);
     });
 
     //
@@ -165,13 +149,30 @@ export class Workbench {
     }
   }
 
-  private showToolbar(toolbar: Toolbar): void {
+  private showToolbar(
+    toolbar: Toolbar,
+    onToolbarAdd?: (toolbarName: string) => void,
+  ): void {
     this._activeToolbar = toolbar;
     this._toolbarExpanded = true;
 
     toolbar.renderButtons((title, view) => {
       this._overlay?.show(title, view);
     });
+
+    const addButton = document.createElement("button");
+    addButton.type = "button";
+    addButton.textContent = "+";
+    addButton.title = `Add ${toolbar.getName()}`;
+    addButton.setAttribute("aria-label", `Add ${toolbar.getName()}`);
+    addButton.className =
+      "px-4 py-2 rounded-md bg-gray-100 text-gray-700 " +
+      "border border-gray-200 hover:bg-white hover:shadow-md " +
+      "transition-all duration-200 text-sm font-medium";
+    addButton.addEventListener("click", () => {
+      onToolbarAdd?.(toolbar.getName());
+    });
+    toolbar.getElement().prepend(addButton);
 
     this._toolbarContainer.replaceChildren(toolbar.getElement());
 
