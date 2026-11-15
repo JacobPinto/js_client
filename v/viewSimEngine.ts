@@ -472,7 +472,7 @@ export class ViewSimEngine {
       this._canvas,
       this._overlay,
       this._bottomPanel,
-      (toolbarName) => this._explorerView.setActiveToolbar(toolbarName),
+      undefined,
       (toolbarName) => {
         if (toolbarName === "Geometry") {
           this._overlay?.show("Load File", loadfilebutton.getView());
@@ -486,10 +486,10 @@ export class ViewSimEngine {
     );
 
     this._simulation = new Simulation(controller, this._workbench, (mode) => {
-      this._explorerView.setActiveToolbar(mode);
+      this._explorerView.setActiveMode(mode);
     });
     controller.model.state.register(this._simulation);
-    this._explorerView.setActiveToolbar("Simulation");
+    this._explorerView.setActiveMode("Simulation");
 
     controller.setExplorerSelectionHandler(({ selection, data }) => {
       if (selection.type !== "lb_solver") {

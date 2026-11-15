@@ -4,6 +4,7 @@ import type { TreeNode } from "../explorer/TreeNode.js";
 import { jsonToTree } from "../explorer/jsonTreeBuilder.js";
 
 export type ExplorerSelectionType = "lb_solver" | "grid" | "geometry";
+export type ExplorerMode = "Simulation" | "Launch";
 
 export type ExplorerEditField =
   | "eqn_str"
@@ -48,6 +49,7 @@ export class ExplorerView implements Observer {
   private _rootNode: TreeNode | null = null;
   private _state: unknown;
   private _activeToolbar: string | null = null;
+  private _activeMode: ExplorerMode | null = null;
   private _collapsed = false;
   private _selectionHandler: ((selection: ExplorerSelection) => void) | null = null;
   private _editHandler: ((target: ExplorerEditTarget) => void) | null = null;
@@ -89,10 +91,12 @@ export class ExplorerView implements Observer {
 
   public refresh(data: unknown): void {
     this._state = data;
-    this._rootNode = this._activeToolbar
+    this._rootNode = this._activeMode || this._activeToolbar
       ? jsonToTree(
           this.getActiveToolbarData(data),
-          this._activeToolbar === "Launch" ? "Lbm" : this._activeToolbar,
+          this._activeMode === "Launch"
+            ? "Lbm"
+            : this._activeMode ?? this._activeToolbar ?? undefined,
         )
       : null;
     this.renderTree();
@@ -100,6 +104,15 @@ export class ExplorerView implements Observer {
 
   public setActiveToolbar(toolbarName: string): void {
     this._activeToolbar = toolbarName;
+    this._activeMode = null;
+
+    if (this._state !== undefined) {
+      this.refresh(this._state);
+    }
+  }
+
+  public setActiveMode(mode: ExplorerMode): void {
+    this._activeMode = mode;
 
     if (this._state !== undefined) {
       this.refresh(this._state);
@@ -115,16 +128,19 @@ export class ExplorerView implements Observer {
   }
 
   private getActiveToolbarData(data: unknown): unknown {
-    if (!this._activeToolbar || !data || typeof data !== "object") {
+    if (!data || typeof data !== "object") {
       return data;
     }
 
     const state = data as Record<string, unknown>;
-    if (this._activeToolbar === "Launch") {
+    if (this._activeMode === "Launch") {
       return state.launch ?? {};
     }
-    if (this._activeToolbar === "Simulation") {
+    if (this._activeMode === "Simulation") {
       return state.simulations ?? [];
+    }
+    if (!this._activeToolbar) {
+      return data;
     }
 
     const stateKey: Record<string, string> = {
@@ -196,6 +212,10 @@ export class ExplorerView implements Observer {
   }
 
   private getSelectionForNode(node: TreeNode): ExplorerSelection | null {
+    if (this._activeMode) {
+      return null;
+    }
+
     const typeMap: Record<string, ExplorerSelectionType> = {
       Geometry: "geometry",
       Grid: "grid",
@@ -316,7 +336,7 @@ export class ExplorerView implements Observer {
 
       const children = document.createElement("div");
 
-      const isLaunchRoot = this._activeToolbar === "Launch" && depth === 0;
+      const isLaunchRoot = this._activeMode === "Launch" && depth === 0;
       children.className = isLaunchRoot ? "" : "hidden";
       if (isLaunchRoot) {
         arrow.classList.add("rotate-90");
