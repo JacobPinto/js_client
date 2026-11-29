@@ -55,3 +55,6 @@ TBD:
 - C++ LBM now doesn't recognize new simulation.json file
 - C++ add -op flag for camera
 - Account manager hooking into slurm
+
+
+- check write method in simulation.json as solver 2 is missing in simulation.json.
