@@ -160,7 +160,11 @@ app.use("/users", userRouter);*/
 // Create and launch the default/central camera at startup. POST
 // /camera/:cameraId/launch exists separately as a backup the client can use
 // to bring the render process back up if it goes down.
-cameraManager.init();
+try {
+  cameraManager.init();
+} catch (error: any) {
+  console.warn(`Camera startup launch skipped: ${error.message}`);
+}
 simulationManager.loadAll();
 
 app.listen(ServerConfig.port, () => {

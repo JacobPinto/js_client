@@ -101,6 +101,9 @@ export class BinaryLauncher {
       cwd: outputFolder,
       stdio: "inherit",
     });
+    solverProcess.once("error", (error) => {
+      console.error(`Failed to start ${binaryPathName}: ${error.message}`);
+    });
   }
 }
 

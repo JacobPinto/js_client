@@ -17,6 +17,11 @@ FROM node:22-alpine
 
 WORKDIR /app
 
+ENV PORT=4000 \
+    HOST=0.0.0.0 \
+    WORKDIR=/app/dist/workdir \
+    BINARY_PATH=/app/bin
+
 COPY package*.json ./
 RUN npm ci --omit=dev
 
