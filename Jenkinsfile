@@ -2,11 +2,28 @@
 pipeline {
     agent any
 
+    // Use Node.js installed through Jenkins NodeJS Plugin
+    tools {
+        nodejs 'NodeJS22'
+    }
+
+    options {
+        skipDefaultCheckout(true)
+    }
+
     stages {
 
         stage('Checkout') {
             steps {
                 checkout scm
+            }
+        }
+
+        stage('Check Environment') {
+            steps {
+                sh 'node --version'
+                sh 'npm --version'
+                sh 'docker --version'
             }
         }
 
@@ -43,6 +60,10 @@ pipeline {
 
         failure {
             echo 'Build or tests failed!'
+        }
+
+        always {
+            echo 'Jenkins pipeline execution finished.'
         }
     }
 }
