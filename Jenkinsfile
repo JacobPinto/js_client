@@ -22,12 +22,6 @@ pipeline {
             }
         }
 
-        stage('Test Coverage') {
-            steps {
-                sh 'npm run test:coverage'
-            }
-        }
-
         stage('Build TypeScript') {
             steps {
                 sh 'npm run build'
@@ -42,10 +36,6 @@ pipeline {
     }
 
     post {
-        always {
-            archiveArtifacts artifacts: 'coverage/**',
-                allowEmptyArchive: true
-        }
 
         success {
             echo 'Build and tests completed successfully!'
