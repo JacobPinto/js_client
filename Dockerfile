@@ -10,6 +10,9 @@ RUN npm ci
 
 # Copy from CWD to /app
 COPY . .
+
+RUN npm test
+
 RUN npm run build
 
 # --- Runtime stage: only the compiled dist/ output + production deps ---
